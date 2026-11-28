@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React, { useMemo, useState } from 'react';
 import { View, Text, Image, Modal, StyleSheet, ScrollView, Alert, Pressable } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import Animated, { FadeIn, SlideInDown } from 'react-native-reanimated';
 import { useStore } from '../store/useStore';
 import { useTheme, brand, radius, shadow } from '../theme';
-import { IconButton, PressableScale, Toggle } from '../components/ui';
+import { IconButton, PressableScale, Toggle, BandHeader } from '../components/ui';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -43,7 +44,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   return (
     <View style={{ marginTop: 22 }}>
       <Text style={[styles.groupTitle, { color: c.textSecondary }]}>{title}</Text>
-      <View style={[styles.group, { backgroundColor: c.surface }, shadow(c, 1)]}>{children}</View>
+      <View style={[styles.group, { backgroundColor: c.surface }]}>{children}</View>
     </View>
   );
 }
@@ -68,11 +69,7 @@ export default function ProfileScreen({ navigation }: any) {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]} edges={['top']}>
-      <View style={styles.header}>
-        <IconButton icon="chevron-back" onPress={() => navigation.goBack()} />
-        <Text style={[styles.headerTitle, { color: c.text }]}>Profile</Text>
-        <View style={{ width: 42 }} />
-      </View>
+      <BandHeader title="Profile" left={{ icon: 'chevron-back', onPress: () => navigation.goBack() }} />
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 130 }}>
         {/* Profile card */}
@@ -125,7 +122,7 @@ export default function ProfileScreen({ navigation }: any) {
 
         <Group title="TOOLS">
           <SettingRow icon="sparkles" color={brand.primary} label="AI assistant" onPress={() => navigation.navigate('ChatAssistant')} />
-          <SettingRow icon="flag" color={brand.gold} label="Savings goal"
+          <SettingRow icon="flag" color={brand.primary} label="Savings goal"
             value={primaryGoal ? primaryGoal.title : 'Create'}
             onPress={() => primaryGoal ? navigation.navigate('GoalDetail', { goalId: primaryGoal._id }) : navigation.navigate('GoalCreation')} />
           <SettingRow icon="scan" color="#06AED4" label="Scan a receipt" last
@@ -181,40 +178,40 @@ export default function ProfileScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14 },
-  headerTitle: { fontSize: 17, fontWeight: '800' },
+  headerTitle: { fontSize: 17, fontFamily: F.heavy },
 
   card: { borderRadius: 26, padding: 20, overflow: 'hidden' },
   blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
   avatar: { width: 68, height: 68, borderRadius: 34, borderWidth: 3, borderColor: 'rgba(255,255,255,0.6)' },
   avatarFallback: { backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' },
-  initials: { color: '#FFF', fontSize: 24, fontWeight: '900' },
-  name: { color: '#FFF', fontSize: 21, fontWeight: '900', letterSpacing: -0.4 },
-  email: { color: 'rgba(255,255,255,0.85)', fontSize: 13.5, fontWeight: '500', marginTop: 2 },
+  initials: { color: '#FFF', fontSize: 24, fontFamily: F.heavy },
+  name: { color: '#FFF', fontSize: 21, fontFamily: F.heavy, letterSpacing: -0.4 },
+  email: { color: 'rgba(255,255,255,0.85)', fontSize: 13.5, fontFamily: F.medium, marginTop: 2 },
   verified: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', backgroundColor: 'rgba(0,0,0,0.18)', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 10, marginTop: 7 },
-  verifiedText: { color: '#FFF', fontSize: 9.5, fontWeight: '900', letterSpacing: 0.8 },
+  verifiedText: { color: '#FFF', fontSize: 9.5, fontFamily: F.heavy, letterSpacing: 0.8 },
   stats: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.14)', borderRadius: 18, paddingVertical: 14, marginTop: 18 },
   stat: { flex: 1, alignItems: 'center' },
-  statValue: { color: '#FFF', fontSize: 19, fontWeight: '900' },
-  statLabel: { color: 'rgba(255,255,255,0.78)', fontSize: 11.5, fontWeight: '600', marginTop: 2 },
+  statValue: { color: '#FFF', fontSize: 19, fontFamily: F.heavy },
+  statLabel: { color: 'rgba(255,255,255,0.78)', fontSize: 11.5, fontFamily: F.semibold, marginTop: 2 },
   statDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.2)' },
 
-  groupTitle: { fontSize: 11.5, fontWeight: '800', letterSpacing: 1, marginBottom: 8, marginLeft: 4 },
+  groupTitle: { fontSize: 11.5, fontFamily: F.heavy, letterSpacing: 1, marginBottom: 8, marginLeft: 4 },
   group: { borderRadius: radius.lg, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, gap: 14 },
   rowIcon: { width: 36, height: 36, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 15, paddingRight: 16 },
-  rowLabel: { flex: 1, fontSize: 15.5, fontWeight: '700' },
-  rowValue: { fontSize: 14, fontWeight: '600', maxWidth: 150 },
-  footer: { textAlign: 'center', fontSize: 12, fontWeight: '600', marginTop: 28 },
+  rowLabel: { flex: 1, fontSize: 15.5, fontFamily: F.bold },
+  rowValue: { fontSize: 14, fontFamily: F.semibold, maxWidth: 150 },
+  footer: { textAlign: 'center', fontSize: 12, fontFamily: F.semibold, marginTop: 28 },
 
   sheet: { borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 12, paddingTop: 10 },
   handle: { width: 40, height: 5, borderRadius: 3, alignSelf: 'center', marginBottom: 14 },
-  sheetTitle: { fontSize: 19, fontWeight: '900', paddingHorizontal: 12, marginBottom: 8 },
+  sheetTitle: { fontSize: 19, fontFamily: F.heavy, paddingHorizontal: 12, marginBottom: 8 },
   currencyRow: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 12, paddingVertical: 12, borderRadius: 16 },
-  currencyCode: { fontSize: 16, fontWeight: '800' },
-  currencyName: { fontSize: 12.5, fontWeight: '500', marginTop: 1 },
-  currencySymbol: { fontSize: 15, fontWeight: '700' },
+  currencyCode: { fontSize: 16, fontFamily: F.heavy },
+  currencyName: { fontSize: 12.5, fontFamily: F.medium, marginTop: 1 },
+  currencySymbol: { fontSize: 15, fontFamily: F.bold },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: brand.primary },
 });

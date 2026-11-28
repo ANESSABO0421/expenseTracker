@@ -2,14 +2,14 @@ import { createContext, useContext, useMemo } from 'react';
 import { useColorScheme } from 'nativewind';
 
 // ── Brand ──────────────────────────────────────────────────────────────────
-// One warm, confident accent carries the whole app (the way food-delivery apps
-// lean on a single brand colour). Income/expense keep their semantic colours.
+// Deep violet with white sheets. One accent, used with confidence. Colour is otherwise reserved
+// for meaning: income and expense.
 export const brand = {
-  primary: '#FF6B2C',
-  primaryDeep: '#E8531A',
-  hot: '#FF3D6E',
-  income: '#12B76A',
-  expense: '#F04438',
+  primary: '#820AD1',
+  primaryDeep: '#5B0899',
+  hot: '#A43BEF',
+  income: '#1F8F64',
+  expense: '#C4503F',
   gold: '#D4B26A',
   emerald: '#48C79A',
   fire: '#FF6B35',
@@ -17,41 +17,41 @@ export const brand = {
 };
 
 const light = {
-  bg: '#F5F6FA',
+  bg: '#F6F3FA',
   surface: '#FFFFFF',
-  surfaceAlt: '#F0F1F6',
+  surfaceAlt: '#EEECF6',
   elevated: '#FFFFFF',
-  text: '#1B1D29',
-  textSecondary: '#6B6F80',
-  textTertiary: '#A3A6B4',
-  border: '#E8E9F0',
-  divider: '#EFF0F4',
+  text: '#121019',
+  textSecondary: '#656176',
+  textTertiary: '#9894A8',
+  border: '#E6E3F1',
+  divider: '#ECEAF4',
   overlay: 'rgba(15,16,24,0.45)',
-  primarySoft: 'rgba(255,107,44,0.10)',
+  primarySoft: 'rgba(130,10,209,0.10)',
   incomeSoft: 'rgba(18,183,106,0.10)',
   expenseSoft: 'rgba(240,68,56,0.10)',
-  shadow: '#1B1D29',
-  heroGradient: ['#FF7A2F', '#FF3D6E'] as readonly [string, string],
+  shadow: '#2A2360',
+  heroGradient: ['#9A2BE6', '#5B0899'] as readonly [string, string],
   tabBar: '#FFFFFF',
 };
 
 const dark: typeof light = {
-  bg: '#0B0C10',
-  surface: '#16171D',
-  surfaceAlt: '#1F2028',
-  elevated: '#1C1D24',
+  bg: '#0D0A13',
+  surface: '#17121F',
+  surfaceAlt: '#221A2E',
+  elevated: '#1F1C33',
   text: '#F4F5F8',
   textSecondary: '#9A9DAB',
   textTertiary: '#5E6170',
-  border: '#26272F',
-  divider: '#212229',
+  border: '#2D2946',
+  divider: '#262239',
   overlay: 'rgba(0,0,0,0.6)',
-  primarySoft: 'rgba(255,107,44,0.16)',
+  primarySoft: 'rgba(164,59,239,0.22)',
   incomeSoft: 'rgba(18,183,106,0.16)',
   expenseSoft: 'rgba(240,68,56,0.16)',
   shadow: '#000000',
-  heroGradient: ['#F2651F', '#D92E6B'] as readonly [string, string],
-  tabBar: '#16171D',
+  heroGradient: ['#6E14B0', '#3A0866'] as readonly [string, string],
+  tabBar: '#18162A',
 };
 
 export type Palette = typeof light;
@@ -60,7 +60,7 @@ export const palettes = { light, dark };
 /** Provided by ThemeTransitionProvider: switches theme behind a crossfade. */
 export const ThemeToggleContext = createContext<(() => void) | null>(null);
 
-export const radius = { sm: 10, md: 14, lg: 20, xl: 26, pill: 999 };
+export const radius = { sm: 12, md: 18, lg: 26, xl: 32, pill: 999 };
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 };
 
 export const shadow = (c: Palette, level: 1 | 2 | 3 = 1) => ({

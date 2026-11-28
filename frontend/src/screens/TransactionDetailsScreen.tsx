@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, Image, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,7 +8,7 @@ import { useStore, Transaction } from '../store/useStore';
 import { formatCurrency, toBaseAmount, toDisplayAmount } from '../utils/formatCurrency';
 import { useTheme, brand, radius, shadow } from '../theme';
 import { categoryMeta } from '../theme/categories';
-import { IconButton, PrimaryButton, GhostButton, CategoryIcon } from '../components/ui';
+import { IconButton, PrimaryButton, GhostButton, CategoryIcon, BandHeader } from '../components/ui';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -81,15 +82,13 @@ export default function TransactionDetailsScreen({ route, navigation }: any) {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]} edges={['top']}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <View style={styles.header}>
-          <IconButton icon="close" onPress={() => (isEditing ? cancelEdit() : navigation.goBack())} />
-          <Text style={[styles.headerTitle, { color: c.text }]}>{isEditing ? 'Edit transaction' : 'Transaction'}</Text>
-          {isEditing ? <View style={{ width: 42 }} /> : <IconButton icon="create-outline" onPress={startEdit} />}
-        </View>
+        <BandHeader title={isEditing ? 'Edit transaction' : 'Transaction'}
+          left={{ icon: 'close', onPress: () => (isEditing ? cancelEdit() : navigation.goBack()) }}
+          right={isEditing ? undefined : { icon: 'create-outline', onPress: startEdit }} />
 
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
           {/* Hero */}
-          <Animated.View entering={FadeInDown.duration(400)} style={[styles.hero, { backgroundColor: c.surface }, shadow(c, 2)]}>
+          <Animated.View entering={FadeInDown.duration(400)} style={[styles.hero, { backgroundColor: c.surface }]}>
             <View style={[styles.heroGlow, { backgroundColor: meta.color + '14' }]} />
             <CategoryIcon category={transaction.category} size={68} rounded={24} />
             <Text style={[styles.heroCategory, { color: c.textSecondary }]}>{transaction.category}</Text>
@@ -179,31 +178,31 @@ function EditField({ label, ...props }: React.ComponentProps<typeof TextInput> &
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 4 },
-  headerTitle: { fontSize: 17, fontWeight: '800' },
+  headerTitle: { fontSize: 17, fontFamily: F.heavy },
 
   hero: { borderRadius: 26, padding: 22, alignItems: 'center', overflow: 'hidden' },
   heroGlow: { position: 'absolute', top: -80, width: 260, height: 200, borderRadius: 130 },
-  heroCategory: { fontSize: 14, fontWeight: '700', marginTop: 14 },
-  heroAmount: { fontSize: 42, fontWeight: '900', letterSpacing: -1.5, marginTop: 4 },
+  heroCategory: { fontSize: 14, fontFamily: F.bold, marginTop: 14 },
+  heroAmount: { fontSize: 42, fontFamily: F.heavy, letterSpacing: -1.5, marginTop: 4 },
   statusPill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, marginTop: 10 },
-  statusText: { fontSize: 12, fontWeight: '800' },
+  statusText: { fontSize: 12, fontFamily: F.heavy },
 
   perfRow: { width: '100%', height: 28, justifyContent: 'center', marginVertical: 14 },
   notch: { position: 'absolute', width: 28, height: 28, borderRadius: 14 },
   dash: { borderTopWidth: 1.5, borderStyle: 'dashed', marginHorizontal: 6 },
 
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
-  rowLabel: { fontSize: 14.5, fontWeight: '600', width: 80 },
-  rowValue: { flex: 1, textAlign: 'right', fontSize: 14.5, fontWeight: '800' },
+  rowLabel: { fontSize: 14.5, fontFamily: F.semibold, width: 80 },
+  rowValue: { flex: 1, textAlign: 'right', fontSize: 14.5, fontFamily: F.heavy },
   note: { borderRadius: radius.md, padding: 14, marginTop: 10 },
-  noteLabel: { fontSize: 10.5, fontWeight: '900', letterSpacing: 1, marginBottom: 4 },
-  noteText: { fontSize: 14.5, fontWeight: '500', lineHeight: 20 },
+  noteLabel: { fontSize: 10.5, fontFamily: F.heavy, letterSpacing: 1, marginBottom: 4 },
+  noteText: { fontSize: 14.5, fontFamily: F.medium, lineHeight: 20 },
 
-  receiptLabel: { fontSize: 16, fontWeight: '900', marginBottom: 10 },
+  receiptLabel: { fontSize: 16, fontFamily: F.heavy, marginBottom: 10 },
   receipt: { width: '100%', height: 240, borderRadius: radius.lg },
 
-  editLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 6 },
-  editInput: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, fontWeight: '700' },
+  editLabel: { fontSize: 12, fontFamily: F.heavy, letterSpacing: 0.6, textTransform: 'uppercase', marginBottom: 6 },
+  editInput: { borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 14, paddingVertical: 13, fontSize: 16, fontFamily: F.bold },
 
   bottomBar: { flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
 });

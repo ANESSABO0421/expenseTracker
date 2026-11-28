@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React, { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, Image, ScrollView, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, StyleSheet, Alert,
@@ -14,9 +15,9 @@ import Toast from 'react-native-toast-message';
 import { useStore, GoalContribution } from '../store/useStore';
 import { formatCurrency, toBaseAmount, toDisplayAmount } from '../utils/formatCurrency';
 import { useTheme, brand, radius, shadow, CURRENCY_SYMBOLS } from '../theme';
-import { IconButton, PressableScale, PrimaryButton } from '../components/ui';
+import { IconButton, PressableScale, PrimaryButton, BandHeader } from '../components/ui';
 
-const GOAL_GRADIENT = [brand.gold, brand.emerald] as const;
+const GOAL_GRADIENT = [brand.hot, brand.primaryDeep] as const;
 const MILESTONES = [5, 10, 25, 50, 75, 90, 100];
 const RING_RADIUS = 58;
 const RING_CIRC = 2 * Math.PI * RING_RADIUS;
@@ -64,7 +65,7 @@ export default function GoalDetailScreen({ route, navigation }: any) {
   if (!goal) {
     return (
       <SafeAreaView style={[styles.container, styles.center, { backgroundColor: c.bg }]}>
-        <ActivityIndicator color={brand.gold} size="large" />
+        <ActivityIndicator color={brand.primary} size="large" />
       </SafeAreaView>
     );
   }
@@ -115,11 +116,8 @@ export default function GoalDetailScreen({ route, navigation }: any) {
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]} edges={['top']}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <View style={styles.header}>
-          <IconButton icon="chevron-back" onPress={() => navigation.goBack()} />
-          <Text style={[styles.headerTitle, { color: c.text }]} numberOfLines={1}>{goal.title}</Text>
-          <IconButton icon="trash-outline" color={brand.expense} onPress={handleDeleteGoal} />
-        </View>
+        <BandHeader title={goal.title} left={{ icon: 'chevron-back', onPress: () => navigation.goBack() }}
+          right={{ icon: 'trash-outline', onPress: handleDeleteGoal, tint: '#FFC7D1' }} />
 
         <ScrollView contentContainerStyle={{ paddingBottom: 30 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
           {/* Hero */}
@@ -128,7 +126,7 @@ export default function GoalDetailScreen({ route, navigation }: any) {
               {goal.imageUrl ? (
                 <Image source={{ uri: goal.imageUrl }} style={StyleSheet.absoluteFill} resizeMode="cover" />
               ) : (
-                <LinearGradient colors={isDark ? ['#3A2E22', '#1A1510'] : ['#FFE7D6', '#FFD0B5']} style={[StyleSheet.absoluteFill, styles.center]}>
+                <LinearGradient colors={isDark ? ['#3A2E22', '#1A1510'] : ['#E9D5FA', '#C99AF0']} style={[StyleSheet.absoluteFill, styles.center]}>
                   <Text style={{ fontSize: 72 }}>{goal.emoji}</Text>
                 </LinearGradient>
               )}
@@ -146,13 +144,13 @@ export default function GoalDetailScreen({ route, navigation }: any) {
             </View>
 
             {/* Progress card */}
-            <Animated.View entering={FadeInDown.duration(450)} style={[styles.progressCard, { backgroundColor: c.surface }, shadow(c, 2)]}>
+            <Animated.View entering={FadeInDown.duration(450)} style={[styles.progressCard, { backgroundColor: c.surface }]}>
               <View style={styles.ringRow}>
                 <View style={styles.ringWrap}>
                   <Svg width={140} height={140} viewBox="0 0 140 140">
                     <Defs>
                       <SvgGradient id="ringGradDetail" x1="0" y1="0" x2="1" y2="1">
-                        <Stop offset="0%" stopColor={brand.gold} />
+                        <Stop offset="0%" stopColor={brand.primary} />
                         <Stop offset="100%" stopColor={brand.emerald} />
                       </SvgGradient>
                     </Defs>
@@ -179,7 +177,7 @@ export default function GoalDetailScreen({ route, navigation }: any) {
                   {goal.deadline && (
                     <>
                       <View style={[styles.divider, { backgroundColor: c.divider }]} />
-                      <Stat label="Deadline" small color={brand.gold}
+                      <Stat label="Deadline" small color={brand.primary}
                         value={new Date(goal.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} />
                     </>
                   )}
@@ -209,7 +207,7 @@ export default function GoalDetailScreen({ route, navigation }: any) {
           {/* AI coach */}
           {!!coachLine && (
             <View style={[styles.px, { marginTop: 14 }]}>
-              <View style={[styles.coach, { backgroundColor: isDark ? 'rgba(212,178,106,0.10)' : '#FFF8EC', borderColor: 'rgba(212,178,106,0.35)' }]}>
+              <View style={[styles.coach, { backgroundColor: isDark ? 'rgba(130,10,209,0.10)' : '#F3E8FC', borderColor: 'rgba(130,10,209,0.35)' }]}>
                 <View style={styles.coachHead}>
                   <LinearGradient colors={GOAL_GRADIENT} style={styles.coachBadge}>
                     <Ionicons name="sparkles" size={13} color="#FFF" />
@@ -255,7 +253,7 @@ export default function GoalDetailScreen({ route, navigation }: any) {
 
           {/* Milestones */}
           <View style={[styles.px, { marginTop: 14 }]}>
-            <View style={[styles.panel, { backgroundColor: c.surface }, shadow(c, 1)]}>
+            <View style={[styles.panel, { backgroundColor: c.surface }]}>
               <View style={styles.panelHead}>
                 <Text style={[styles.panelTitle, { color: c.text }]}>Milestones</Text>
                 <Text style={[styles.panelMeta, { color: c.textSecondary }]}>{reachedCount}/{MILESTONES.length}</Text>
@@ -273,8 +271,8 @@ export default function GoalDetailScreen({ route, navigation }: any) {
                         </LinearGradient>
                       ) : (
                         <View style={[styles.milestoneDot, {
-                          backgroundColor: isNext ? 'rgba(212,178,106,0.15)' : c.surfaceAlt,
-                          borderWidth: isNext ? 1.5 : 0, borderColor: brand.gold,
+                          backgroundColor: isNext ? 'rgba(130,10,209,0.15)' : c.surfaceAlt,
+                          borderWidth: isNext ? 1.5 : 0, borderColor: brand.primary,
                         }]}>
                           {isNext && <View style={styles.nextDot} />}
                         </View>
@@ -289,13 +287,13 @@ export default function GoalDetailScreen({ route, navigation }: any) {
 
           {/* Timeline */}
           <View style={[styles.px, { marginTop: 14 }]}>
-            <View style={[styles.panel, { backgroundColor: c.surface }, shadow(c, 1)]}>
+            <View style={[styles.panel, { backgroundColor: c.surface }]}>
               <View style={styles.panelHead}>
                 <Text style={[styles.panelTitle, { color: c.text }]}>Contributions</Text>
                 <Text style={[styles.panelMeta, { color: c.textSecondary }]}>{timeline.length}</Text>
               </View>
               {isLoadingTimeline ? (
-                <ActivityIndicator color={brand.gold} style={{ marginVertical: 20 }} />
+                <ActivityIndicator color={brand.primary} style={{ marginVertical: 20 }} />
               ) : timeline.length === 0 ? (
                 <View style={{ alignItems: 'center', paddingVertical: 20 }}>
                   <Text style={{ fontSize: 30, marginBottom: 8 }}>🌱</Text>
@@ -342,7 +340,7 @@ export default function GoalDetailScreen({ route, navigation }: any) {
               )}
               <View style={styles.addRow}>
                 <View style={[styles.addInput, { backgroundColor: c.surfaceAlt }]}>
-                  <Text style={[styles.addSymbol, { color: brand.gold }]}>{symbol}</Text>
+                  <Text style={[styles.addSymbol, { color: brand.primary }]}>{symbol}</Text>
                   <TextInput
                     value={addAmount}
                     onChangeText={setAddAmount}
@@ -350,7 +348,7 @@ export default function GoalDetailScreen({ route, navigation }: any) {
                     placeholderTextColor={c.textTertiary}
                     keyboardType="decimal-pad"
                     autoFocus
-                    selectionColor={brand.gold}
+                    selectionColor={brand.primary}
                     style={[styles.addText, { color: c.text }]}
                   />
                 </View>
@@ -398,79 +396,79 @@ const styles = StyleSheet.create({
   center: { alignItems: 'center', justifyContent: 'center' },
   px: { paddingHorizontal: 20 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
-  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '800' },
+  headerTitle: { flex: 1, textAlign: 'center', fontSize: 17, fontFamily: F.heavy },
 
   hero: { height: 220, borderRadius: 26, overflow: 'hidden' },
   heroBottom: { position: 'absolute', left: 18, bottom: 46 },
-  heroLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: '900', letterSpacing: 1 },
-  heroTarget: { color: '#FFF', fontSize: 26, fontWeight: '900', letterSpacing: -0.6 },
+  heroLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 11, fontFamily: F.heavy, letterSpacing: 1 },
+  heroTarget: { color: '#FFF', fontSize: 26, fontFamily: F.heavy, letterSpacing: -0.6 },
   heroPill: { position: 'absolute', top: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(0,0,0,0.4)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
-  heroPillText: { color: '#FFF', fontSize: 12, fontWeight: '800' },
+  heroPillText: { color: '#FFF', fontSize: 12, fontFamily: F.heavy },
 
   progressCard: { marginTop: -34, marginHorizontal: 8, borderRadius: 24, padding: 18 },
   ringRow: { flexDirection: 'row', alignItems: 'center', gap: 18 },
   ringWrap: { width: 140, height: 140 },
-  ringPct: { fontSize: 32, fontWeight: '900', letterSpacing: -1 },
-  ringLabel: { fontSize: 10.5, fontWeight: '800', letterSpacing: 1.2, marginTop: 1 },
+  ringPct: { fontSize: 32, fontFamily: F.heavy, letterSpacing: -1 },
+  ringLabel: { fontSize: 10.5, fontFamily: F.heavy, letterSpacing: 1.2, marginTop: 1 },
   divider: { height: StyleSheet.hairlineWidth },
-  statLabel: { fontSize: 10.5, fontWeight: '900', letterSpacing: 0.9, marginBottom: 2 },
-  statValue: { fontWeight: '900', letterSpacing: -0.3 },
+  statLabel: { fontSize: 10.5, fontFamily: F.heavy, letterSpacing: 0.9, marginBottom: 2 },
+  statValue: { fontFamily: F.heavy, letterSpacing: -0.3 },
   paceRow: { flexDirection: 'row', borderRadius: 16, paddingVertical: 12, marginTop: 16 },
   pace: { flex: 1, alignItems: 'center', paddingHorizontal: 6 },
-  paceValue: { fontSize: 14.5, fontWeight: '900' },
-  paceLabel: { fontSize: 11, fontWeight: '700', marginTop: 2 },
+  paceValue: { fontSize: 14.5, fontFamily: F.heavy },
+  paceLabel: { fontSize: 11, fontFamily: F.bold, marginTop: 2 },
   paceDivider: { width: 1 },
 
   coach: { borderRadius: 20, padding: 16, borderWidth: 1 },
   coachHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 8 },
   coachBadge: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  coachLabel: { color: brand.gold, fontSize: 11, fontWeight: '900', letterSpacing: 1.2 },
-  coachText: { fontSize: 15, fontStyle: 'italic', fontWeight: '600', lineHeight: 22 },
+  coachLabel: { color: brand.primary, fontSize: 11, fontFamily: F.heavy, letterSpacing: 1.2 },
+  coachText: { fontSize: 15, fontStyle: 'italic', fontFamily: F.semibold, lineHeight: 22 },
 
   streak: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 22, padding: 16, borderWidth: 1.5 },
   fire: { width: 54, height: 54, borderRadius: 27, backgroundColor: 'rgba(255,107,53,0.18)', alignItems: 'center', justifyContent: 'center' },
-  streakCount: { color: brand.fire, fontSize: 26, fontWeight: '900', letterSpacing: -0.5 },
-  streakUnit: { fontSize: 15, fontWeight: '800' },
-  streakLabel: { color: brand.fire, fontSize: 10.5, fontWeight: '900', letterSpacing: 1 },
+  streakCount: { color: brand.fire, fontSize: 26, fontFamily: F.heavy, letterSpacing: -0.5 },
+  streakUnit: { fontSize: 15, fontFamily: F.heavy },
+  streakLabel: { color: brand.fire, fontSize: 10.5, fontFamily: F.heavy, letterSpacing: 1 },
   streakBars: { flexDirection: 'row', gap: 4, marginTop: 9 },
   streakBar: { flex: 1, height: 5, borderRadius: 3 },
   best: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 8, alignItems: 'center' },
-  bestLabel: { color: brand.fire, fontSize: 10, fontWeight: '900', letterSpacing: 0.6 },
-  bestValue: { fontSize: 20, fontWeight: '900' },
-  bestUnit: { fontSize: 10, fontWeight: '700' },
+  bestLabel: { color: brand.fire, fontSize: 10, fontFamily: F.heavy, letterSpacing: 0.6 },
+  bestValue: { fontSize: 20, fontFamily: F.heavy },
+  bestUnit: { fontSize: 10, fontFamily: F.bold },
 
   panel: { borderRadius: 22, padding: 18 },
   panelHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  panelTitle: { fontSize: 16, fontWeight: '900' },
-  panelMeta: { fontSize: 13, fontWeight: '800' },
+  panelTitle: { fontSize: 16, fontFamily: F.heavy },
+  panelMeta: { fontSize: 13, fontFamily: F.heavy },
   milestones: { flexDirection: 'row', justifyContent: 'space-between' },
   milestoneLine: { position: 'absolute', left: 16, right: 16, top: 15, height: 3, borderRadius: 2 },
   milestone: { alignItems: 'center', gap: 6, flex: 1 },
   milestoneDot: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  nextDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: brand.gold },
-  milestoneText: { fontSize: 10.5, fontWeight: '800' },
+  nextDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: brand.primary },
+  milestoneText: { fontSize: 10.5, fontFamily: F.heavy },
 
-  emptyText: { fontSize: 13.5, fontWeight: '600', textAlign: 'center', lineHeight: 20 },
+  emptyText: { fontSize: 13.5, fontFamily: F.semibold, textAlign: 'center', lineHeight: 20 },
   tlDot: { width: 14, height: 14, borderRadius: 7, marginTop: 4 },
   tlLine: { flex: 1, width: 2, marginTop: 4 },
   tlBody: { flex: 1, flexDirection: 'row', alignItems: 'flex-start' },
-  tlAmount: { color: brand.emerald, fontSize: 16, fontWeight: '900' },
-  tlDate: { fontSize: 12, fontWeight: '600', marginTop: 2 },
+  tlAmount: { color: brand.emerald, fontSize: 16, fontFamily: F.heavy },
+  tlDate: { fontSize: 12, fontFamily: F.semibold, marginTop: 2 },
   tlTotal: { borderRadius: 10, paddingHorizontal: 9, paddingVertical: 4 },
-  tlTotalText: { color: brand.emerald, fontSize: 11.5, fontWeight: '800' },
+  tlTotalText: { color: brand.emerald, fontSize: 11.5, fontFamily: F.heavy },
 
   bottomBar: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
   quickRow: { flexDirection: 'row', gap: 8, marginBottom: 10 },
   quick: { flex: 1, borderWidth: 1, borderRadius: 12, paddingVertical: 8, alignItems: 'center' },
-  quickText: { fontSize: 14, fontWeight: '900' },
-  quickSub: { fontSize: 10.5, fontWeight: '700', marginTop: 1 },
+  quickText: { fontSize: 14, fontFamily: F.heavy },
+  quickSub: { fontSize: 10.5, fontFamily: F.bold, marginTop: 1 },
   addRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   addInput: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.md, paddingHorizontal: 14, height: 54 },
-  addSymbol: { fontSize: 20, fontWeight: '900' },
-  addText: { flex: 1, fontSize: 20, fontWeight: '900', paddingVertical: 0 },
+  addSymbol: { fontSize: 20, fontFamily: F.heavy },
+  addText: { flex: 1, fontSize: 20, fontFamily: F.heavy, paddingVertical: 0 },
 
   celebrate: { width: 290, borderRadius: 28, overflow: 'hidden' },
   celebrateTop: { paddingVertical: 30, alignItems: 'center' },
-  celebrateTitle: { color: '#FFF', fontSize: 26, fontWeight: '900', marginTop: 8, letterSpacing: -0.5 },
-  celebrateBody: { fontSize: 15, fontWeight: '600', textAlign: 'center', lineHeight: 21, padding: 20 },
+  celebrateTitle: { color: '#FFF', fontSize: 26, fontFamily: F.heavy, marginTop: 8, letterSpacing: -0.5 },
+  celebrateBody: { fontSize: 15, fontFamily: F.semibold, textAlign: 'center', lineHeight: 21, padding: 20 },
 });

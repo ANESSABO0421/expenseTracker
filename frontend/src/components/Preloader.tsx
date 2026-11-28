@@ -1,355 +1,143 @@
-import React, { useEffect, useRef } from 'react';
-import { View, Text, Animated, Easing, StyleSheet, Dimensions } from 'react-native';
-import Svg, {
-  Circle, Path, Defs, LinearGradient, Stop, G
-} from 'react-native-svg';
-import { useStore } from '../store/useStore';
-import SpendovaLogo from './SpendovaLogo';
+import { F } from '../theme/fonts';
+import React, { useEffect } from 'react';
+import { View, StyleSheet } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { LinearGradient } from 'expo-linear-gradient';
+import Svg, { Path, Circle, G, Defs, LinearGradient as SvgGrad, Stop } from 'react-native-svg';
+import Animated, {
+  useSharedValue, useAnimatedProps, useAnimatedStyle, withTiming, withDelay, withSpring,
+  withRepeat, withSequence, Easing, runOnJS,
+} from 'react-native-reanimated';
 
-const { width: SCREEN_W } = Dimensions.get('window');
-
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const APath = Animated.createAnimatedComponent(Path);
+const ACircle = Animated.createAnimatedComponent(Circle);
+const STAR = 'M50 21 C53.2 46.8 53.2 46.8 79 50 C53.2 53.2 53.2 53.2 50 79 C46.8 53.2 46.8 53.2 21 50 C46.8 46.8 46.8 46.8 50 21Z';
+const BACK = 'M84 50 A34 11.5 0 0 0 16 50';
+const FRONT = 'M16 50 A34 11.5 0 0 0 84 50';
+const HALF = 116; // ≈ half the ellipse perimeter
+const TILT = (-22 * Math.PI) / 180;
+const MARK = 170;
 
 interface PreloaderProps {
   onFinish: () => void;
-  // True once the app has actually finished loading (session restore, etc).
-  // The preloader fades out when this flips true instead of on a guessed timer.
+  // True once the app has actually finished loading (session restore, fonts, etc).
   ready: boolean;
 }
 
+// Opens on the same violet as the native splash, so the hand-off is seamless:
+// the S draws itself, the gold dot drops in, the wordmark rises, then a slim
+// progress line runs until the app is ready.
 export default function Preloader({ onFinish, ready }: PreloaderProps) {
-  const { theme } = useStore();
-  const isDark = theme === 'dark';
-
-  // --- Animation values ---
-  const containerOpacity = useRef(new Animated.Value(1)).current;
-
-  // Outer ring rotation
-  const outerRotate = useRef(new Animated.Value(0)).current;
-  // Inner ring rotation (counter-clockwise)
-  const innerRotate = useRef(new Animated.Value(0)).current;
-  // Stroke dash fill (0→full arc)
-  const outerDash = useRef(new Animated.Value(251)).current;   // 2π×40
-  const innerDash = useRef(new Animated.Value(157)).current;   // 2π×25
-
-  // Logo scale + opacity
-  const logoScale = useRef(new Animated.Value(0.4)).current;
-  const logoOpacity = useRef(new Animated.Value(0)).current;
-
-  // Text opacity
-  const nameOpacity = useRef(new Animated.Value(0)).current;
-  const tagOpacity = useRef(new Animated.Value(0)).current;
-
-  // Three staggered dots pulse
-  const dot1 = useRef(new Animated.Value(0)).current;
-  const dot2 = useRef(new Animated.Value(0)).current;
-  const dot3 = useRef(new Animated.Value(0)).current;
-
-  // Shimmer line translate
-  const shimmer = useRef(new Animated.Value(-SCREEN_W)).current;
+  const draw = useSharedValue(0);
+  const dot = useSharedValue(0);
+  const orbit = useSharedValue(0);
+  const star = useSharedValue(0);
+  const word = useSharedValue(0);
+  const glow = useSharedValue(0.6);
+  const bar = useSharedValue(0);
+  const exit = useSharedValue(0);
 
   useEffect(() => {
-    // ── Outer ring: continuous rotation + arc fill ──
-    Animated.loop(
-      Animated.timing(outerRotate, {
-        toValue: 1,
-        duration: 3000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    ).start();
-
-    Animated.loop(
-      Animated.timing(innerRotate, {
-        toValue: -1,
-        duration: 2200,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    ).start();
-
-    Animated.timing(outerDash, {
-      toValue: 30,
-      duration: 2000,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-
-    Animated.timing(innerDash, {
-      toValue: 20,
-      duration: 1800,
-      delay: 200,
-      easing: Easing.out(Easing.cubic),
-      useNativeDriver: true,
-    }).start();
-
-    // ── Logo zoom in ──
-    Animated.parallel([
-      Animated.spring(logoScale, {
-        toValue: 1,
-        friction: 7,
-        tension: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(logoOpacity, {
-        toValue: 1,
-        duration: 900,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    // ── Text cascade ──
-    Animated.sequence([
-      Animated.delay(900),
-      Animated.timing(nameOpacity, { toValue: 1, duration: 500, useNativeDriver: true }),
-      Animated.delay(200),
-      Animated.timing(tagOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
-    ]).start();
-
-    // ── Dot pulse loop (staggered) ──
-    const pulse = (dot: Animated.Value, delay: number) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.delay(delay),
-          Animated.timing(dot, { toValue: 1, duration: 400, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-          Animated.timing(dot, { toValue: 0.3, duration: 400, easing: Easing.in(Easing.quad), useNativeDriver: true }),
-        ])
-      );
-
-    pulse(dot1, 1200).start();
-    pulse(dot2, 1400).start();
-    pulse(dot3, 1600).start();
-
-    // ── Shimmer bar ──
-    Animated.loop(
-      Animated.timing(shimmer, {
-        toValue: SCREEN_W,
-        duration: 2500,
-        delay: 1000,
-        easing: Easing.linear,
-        useNativeDriver: true,
-      })
-    ).start();
-
-    // ── Safety net: never hang forever even if `ready` somehow never arrives ──
-    const failsafe = setTimeout(() => fadeOut(), 8000);
+    star.value = withSpring(1, { damping: 11, stiffness: 120 });
+    draw.value = withDelay(250, withTiming(1, { duration: 900, easing: Easing.bezier(0.65, 0, 0.35, 1) }));
+    dot.value = withDelay(1000, withSpring(1, { damping: 9, stiffness: 220 }));
+    orbit.value = withDelay(600, withRepeat(withTiming(1, { duration: 4200, easing: Easing.linear }), -1, false));
+    word.value = withDelay(1000, withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) }));
+    glow.value = withRepeat(withSequence(withTiming(1, { duration: 1400 }), withTiming(0.6, { duration: 1400 })), -1);
+    bar.value = withDelay(1100, withRepeat(withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.quad) }), -1, false));
+    const failsafe = setTimeout(leave, 8000);
     return () => clearTimeout(failsafe);
   }, []);
 
-  const fadeOut = () => {
-    Animated.timing(containerOpacity, {
-      toValue: 0,
-      duration: 700,
-      easing: Easing.in(Easing.quad),
-      useNativeDriver: true,
-    }).start(() => onFinish());
+  const leave = () => {
+    exit.value = withDelay(300, withTiming(1, { duration: 520, easing: Easing.in(Easing.cubic) }, done => {
+      if (done) runOnJS(onFinish)();
+    }));
   };
+  useEffect(() => { if (ready) leave(); }, [ready]);
 
-  // ── Fade out once the app is actually ready (not on a guessed timer) ──
-  useEffect(() => {
-    if (ready) fadeOut();
-  }, [ready]);
-
-  const spinOuter = outerRotate.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] });
-  const spinInner = innerRotate.interpolate({ inputRange: [-1, 0], outputRange: ['-360deg', '0deg'] });
-
-  const bgColor = isDark ? '#070711' : '#F8FAFF';
-  const primaryStart = isDark ? '#06B6D4' : '#4F46E5';
-  const primaryEnd = isDark ? '#10B981' : '#7C3AED';
-  const textPrimary = isDark ? '#FFFFFF' : '#1E1B4B';
-  const textAccent = isDark ? '#34D399' : '#4F46E5';
+  const ringProps = useAnimatedProps(() => ({ strokeDashoffset: HALF * (1 - draw.value) }));
+  const dotProps = useAnimatedProps(() => {
+    const t = orbit.value * Math.PI * 2;
+    const ex = 34 * Math.cos(t), ey = 11.5 * Math.sin(t);
+    return {
+      cx: 50 + ex * Math.cos(TILT) - ey * Math.sin(TILT),
+      cy: 50 + ex * Math.sin(TILT) + ey * Math.cos(TILT),
+      r: 5.2 * dot.value * (0.85 + 0.15 * Math.sin(t)),
+      opacity: Math.sin(t) < -0.2 ? 0.35 : 1,
+    };
+  });
+  const starStyle = useAnimatedStyle(() => ({ opacity: star.value, transform: [{ scale: 0.3 + 0.7 * star.value }, { rotate: `${(1 - star.value) * -90}deg` }] }));
+  const markStyle = useAnimatedStyle(() => {
+    const t = orbit.value * Math.PI * 2;
+    return {
+      transform: [
+        { perspective: 700 },
+        { rotateY: `${Math.sin(t) * 28}deg` },
+        { rotateX: `${12 + Math.cos(t) * 8}deg` },
+        { translateY: Math.sin(t * 2) * 4 },
+        { scale: 1 + exit.value * 0.25 },
+      ],
+    };
+  });
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value * (1 - exit.value), transform: [{ scale: 0.9 + glow.value * 0.2 }] }));
+  const wordStyle = useAnimatedStyle(() => ({ opacity: word.value, transform: [{ translateY: 14 * (1 - word.value) }] }));
+  const barStyle = useAnimatedStyle(() => ({ transform: [{ translateX: -60 + bar.value * 180 }] }));
+  const rootStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
 
   return (
-    <Animated.View style={[styles.root, { opacity: containerOpacity, backgroundColor: bgColor }]}>
+    <Animated.View style={[StyleSheet.absoluteFill, rootStyle]}>
+      <StatusBar style="light" />
+      <LinearGradient colors={['#A43BEF', '#4A0780']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[StyleSheet.absoluteFill, styles.center]}>
 
-      {/* ── Full-screen shimmer overlay ── */}
-      <Animated.View
-        style={[
-          styles.shimmerBar,
-          { transform: [{ translateX: shimmer }] },
-          isDark ? styles.shimmerDark : styles.shimmerLight,
-        ]}
-      />
-
-      {/* ── Double spinning rings + logo ── */}
-      <View style={styles.ringContainer}>
-
-        {/* Outer ring */}
-        <Animated.View style={[styles.ringWrap, { transform: [{ rotate: spinOuter }] }]}>
-          <Svg width={200} height={200} viewBox="0 0 100 100">
+        <Animated.View style={[{ width: MARK, height: MARK }, markStyle]}>
+          <Svg width={MARK} height={MARK} viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
             <Defs>
-              <LinearGradient id="outerG" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor={primaryStart} stopOpacity="1" />
-                <Stop offset="100%" stopColor={primaryEnd} stopOpacity="0.1" />
-              </LinearGradient>
+              <SvgGrad id="gold" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#FFF0C2" /><Stop offset="0.4" stopColor="#F4C462" /><Stop offset="1" stopColor="#B06E22" /></SvgGrad>
+              <SvgGrad id="goldB" x1="0" y1="0" x2="1" y2="0"><Stop offset="0" stopColor="#9A5C1A" /><Stop offset="1" stopColor="#D9A24A" /></SvgGrad>
             </Defs>
-            {/* Track */}
-            <Circle cx="50" cy="50" r="40" stroke={isDark ? '#1E1B4B' : '#E0E7FF'} strokeWidth="3" fill="none" />
-            {/* Arc */}
-            <AnimatedCircle
-              cx="50" cy="50" r="40"
-              stroke="url(#outerG)"
-              strokeWidth="4"
-              fill="none"
-              strokeDasharray="251"
-              strokeDashoffset={outerDash}
-              strokeLinecap="round"
-              rotation="-90"
-              origin="50,50"
-            />
+            <G rotation={-22} origin="50,50">
+              <APath d={BACK} fill="none" stroke="url(#goldB)" strokeWidth={5.5} strokeDasharray={HALF} animatedProps={ringProps} />
+            </G>
+          </Svg>
+          <Animated.View style={[StyleSheet.absoluteFill, starStyle]}>
+            <Svg width={MARK} height={MARK} viewBox="0 0 100 100">
+              <Defs>
+                <SvgGrad id="silk" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#FFFFFF" /><Stop offset="1" stopColor="#DCC4FF" /></SvgGrad>
+              </Defs>
+              {[6, 5, 4, 3, 2, 1].map(d => (
+                <Path key={d} d={STAR} fill={d > 3 ? '#4A1690' : '#7A3BC4'} transform={`translate(${d * 0.35} ${d * 0.55})`} />
+              ))}
+              <Path d={STAR} fill="url(#silk)" />
+            </Svg>
+          </Animated.View>
+          <Svg width={MARK} height={MARK} viewBox="0 0 100 100">
+            <Defs>
+              <SvgGrad id="gold2" x1="0" y1="0" x2="1" y2="1"><Stop offset="0" stopColor="#FFF0C2" /><Stop offset="0.4" stopColor="#F4C462" /><Stop offset="1" stopColor="#B06E22" /></SvgGrad>
+            </Defs>
+            <G rotation={-22} origin="50,50">
+              <APath d={FRONT} fill="none" stroke="url(#gold2)" strokeWidth={5.5} strokeLinecap="round" strokeDasharray={HALF} animatedProps={ringProps} />
+            </G>
           </Svg>
         </Animated.View>
 
-        {/* Inner ring */}
-        <Animated.View style={[styles.innerRingWrap, { transform: [{ rotate: spinInner }] }]}>
-          <Svg width={130} height={130} viewBox="0 0 100 100">
-            <Defs>
-              <LinearGradient id="innerG" x1="100%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0%" stopColor={primaryEnd} stopOpacity="1" />
-                <Stop offset="100%" stopColor={primaryStart} stopOpacity="0.15" />
-              </LinearGradient>
-            </Defs>
-            {/* Track */}
-            <Circle cx="50" cy="50" r="25" stroke={isDark ? '#1E293B' : '#EDE9FE'} strokeWidth="2.5" fill="none" />
-            {/* Arc */}
-            <AnimatedCircle
-              cx="50" cy="50" r="25"
-              stroke="url(#innerG)"
-              strokeWidth="3.5"
-              fill="none"
-              strokeDasharray="157"
-              strokeDashoffset={innerDash}
-              strokeLinecap="round"
-              rotation="-90"
-              origin="50,50"
-            />
-          </Svg>
+        <Animated.Text style={[styles.word, wordStyle]}>Spendova</Animated.Text>
+        <Animated.Text style={[styles.tag, wordStyle]}>Know where every rupee goes</Animated.Text>
+
+        <Animated.View style={[styles.track, wordStyle]}>
+          <Animated.View style={[styles.bar, barStyle]} />
         </Animated.View>
-
-        {/* Centre logo */}
-        <Animated.View
-          style={[
-            styles.logoCenter,
-            {
-              opacity: logoOpacity,
-              transform: [{ scale: logoScale }],
-              backgroundColor: isDark ? '#0F172A' : '#FFFFFF',
-              shadowColor: primaryStart,
-            },
-          ]}
-        >
-          <SpendovaLogo theme={theme} size={56} />
-        </Animated.View>
-      </View>
-
-      {/* ── App Name ── */}
-      <Animated.Text style={[styles.appName, { opacity: nameOpacity, color: textPrimary }]}>
-        Spendova
-      </Animated.Text>
-
-      {/* ── Tagline ── */}
-      <Animated.Text style={[styles.tagline, { opacity: tagOpacity, color: textAccent }]}>
-        Intelligent Wealth
-      </Animated.Text>
-
-      {/* ── Progress dots ── */}
-      <View style={styles.dotsRow}>
-        {[dot1, dot2, dot3].map((dot, i) => (
-          <Animated.View
-            key={i}
-            style={[
-              styles.dot,
-              {
-                opacity: dot,
-                backgroundColor: i === 1 ? primaryEnd : primaryStart,
-                transform: [{ scale: dot.interpolate({ inputRange: [0.3, 1], outputRange: [0.8, 1.3] }) }],
-              },
-            ]}
-          />
-        ))}
-      </View>
-
+      </LinearGradient>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  shimmerBar: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    width: 80,
-    zIndex: 0,
-  },
-  shimmerLight: {
-    backgroundColor: 'rgba(255,255,255,0.25)',
-  },
-  shimmerDark: {
-    backgroundColor: 'rgba(255,255,255,0.04)',
-  },
-  ringContainer: {
-    width: 200,
-    height: 200,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-    zIndex: 1,
-  },
-  ringWrap: {
-    position: 'absolute',
-    width: 200,
-    height: 200,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  innerRingWrap: {
-    position: 'absolute',
-    width: 130,
-    height: 130,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logoCenter: {
-    width: 80,
-    height: 80,
-    borderRadius: 24,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.4,
-    shadowRadius: 20,
-    elevation: 16,
-  },
-  appName: {
-    marginTop: 40,
-    fontSize: 36,
-    fontWeight: '800',
-    letterSpacing: -0.5,
-    zIndex: 1,
-  },
-  tagline: {
-    marginTop: 8,
-    fontSize: 13,
-    fontWeight: '600',
-    letterSpacing: 3,
-    textTransform: 'uppercase',
-    zIndex: 1,
-  },
-  dotsRow: {
-    flexDirection: 'row',
-    gap: 10,
-    marginTop: 48,
-    zIndex: 1,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  ring: { position: 'absolute', borderWidth: 1, borderColor: 'rgba(255,255,255,0.10)' },
+  glow: { position: 'absolute', width: 200, height: 200, borderRadius: 100, backgroundColor: 'rgba(255,255,255,0.10)', top: '50%', marginTop: -150 },
+  word: { alignSelf: 'stretch', textAlign: 'center', color: '#FFF', fontSize: 40, fontFamily: F.heavy, letterSpacing: -1.5, marginTop: 20 },
+  tag: { alignSelf: 'stretch', textAlign: 'center', color: 'rgba(255,255,255,0.7)', fontSize: 14, fontFamily: F.regular, marginTop: 6 },
+  track: { width: 120, height: 3, borderRadius: 2, backgroundColor: 'rgba(255,255,255,0.18)', marginTop: 40, overflow: 'hidden' },
+  bar: { width: 60, height: 3, borderRadius: 2, backgroundColor: '#F5C76A' },
 });

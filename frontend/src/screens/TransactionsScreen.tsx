@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { View, Text, SectionList, StyleSheet, ScrollView, TextInput, RefreshControl } from 'react-native';
 import { useScrollToTop } from '@react-navigation/native';
@@ -114,7 +115,7 @@ export default function TransactionsScreen({ navigation, route }: any) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={brand.primary} colors={[brand.primary]} />}
         ListHeaderComponent={
           filtered.length > 0 ? (
-            <View style={[styles.summary, { backgroundColor: c.surface }, shadow(c, 1)]}>
+            <View style={[styles.summary, { backgroundColor: c.surface }]}>
               <View style={styles.summaryCell}>
                 <View style={[styles.summaryIcon, { backgroundColor: c.incomeSoft }]}>
                   <Ionicons name="arrow-down" size={14} color={brand.income} />
@@ -188,12 +189,12 @@ const styles = StyleSheet.create({
   summary: { flexDirection: 'row', marginHorizontal: 20, marginBottom: 6, borderRadius: radius.lg, padding: 14 },
   summaryCell: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   summaryIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
-  summaryLabel: { fontSize: 11.5, fontWeight: '600' },
-  summaryValue: { fontSize: 16, fontWeight: '900', marginTop: 1 },
+  summaryLabel: { fontSize: 11.5, fontFamily: F.semibold },
+  summaryValue: { fontSize: 16, fontFamily: F.heavy, marginTop: 1 },
   summaryDivider: { width: 1, marginHorizontal: 12 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingTop: 16, paddingBottom: 8 },
-  sectionTitle: { fontSize: 14, fontWeight: '800' },
-  sectionNet: { fontSize: 13, fontWeight: '800' },
+  sectionTitle: { fontSize: 14, fontFamily: F.heavy },
+  sectionNet: { fontSize: 13, fontFamily: F.heavy },
   rowWrap: { marginHorizontal: 20, overflow: 'hidden' },
   rowFirst: { borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg },
   rowLast: { borderBottomLeftRadius: radius.lg, borderBottomRightRadius: radius.lg },

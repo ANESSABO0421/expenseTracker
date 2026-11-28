@@ -8,7 +8,18 @@ import Toast from 'react-native-toast-message';
 import { toastConfig } from './src/components/ToastConfig';
 import { useStore } from './src/store/useStore';
 import { warmBackend } from './src/utils/api';
-import { Platform, UIManager } from 'react-native';
+import { Platform, UIManager, Text, TextInput } from 'react-native';
+import {
+  useFonts, BricolageGrotesque_300Light, BricolageGrotesque_400Regular, BricolageGrotesque_500Medium,
+  BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold,
+} from '@expo-google-fonts/bricolage-grotesque';
+
+// Text without its own family still gets the app's typeface
+const withFont = (C: any) => {
+  C.defaultProps = { ...(C.defaultProps || {}), style: [{ fontFamily: 'BricolageGrotesque_400Regular' }] };
+};
+withFont(Text);
+withFont(TextInput);
 import { useColorScheme } from 'nativewind';
 import ThemeTransitionProvider from './src/theme/ThemeTransition';
 
@@ -48,7 +59,11 @@ export default function App() {
     return () => clearTimeout(timer);
   }, []);
 
-  const isReady = sessionRestored && minTimeElapsed;
+  const [fontsLoaded] = useFonts({
+    BricolageGrotesque_300Light, BricolageGrotesque_400Regular, BricolageGrotesque_500Medium,
+    BricolageGrotesque_600SemiBold, BricolageGrotesque_700Bold, BricolageGrotesque_800ExtraBold,
+  });
+  const isReady = sessionRestored && minTimeElapsed && fontsLoaded;
 
   if (!showApp) {
     return (

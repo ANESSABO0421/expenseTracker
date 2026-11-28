@@ -1,32 +1,13 @@
-<svg width="1024" height="1024" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <defs>
-    <linearGradient id="lgHexL" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#7B52FB" />
-      <stop offset="100%" stop-color="#6C3CE8" />
-    </linearGradient>
-    <linearGradient id="lgBarsL" x1="0%" y1="100%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.75" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="1" />
-    </linearGradient>
-  </defs>
-
-  <!-- Filled hexagon background -->
-  <path d="M32 4L56 18V46L32 60L8 46V18L32 4Z" fill="url(#lgHexL)" />
-
-  <!-- Distinct inner hex stroke -->
-  <path
-    d="M32 9L52 20.5V43.5L32 55L12 43.5V20.5L32 9Z"
-    stroke="rgba(255,255,255,0.25)"
-    stroke-width="1.5"
-    fill="none"
-  />
-
-  <!-- Rising bar chart -->
-  <path d="M20 46V41" stroke="url(#lgBarsL)" stroke-width="4.5" stroke-linecap="round" />
-  <path d="M28 46V33" stroke="url(#lgBarsL)" stroke-width="4.5" stroke-linecap="round" />
-  <path d="M36 46V23" stroke="url(#lgBarsL)" stroke-width="4.5" stroke-linecap="round" />
-
-  <!-- Diagonal arrow leap -->
-  <path d="M36 23L45 16" stroke="url(#lgBarsL)" stroke-width="4" stroke-linecap="round" />
-  <path d="M45 16L38 16M45 16L45 23" stroke="url(#lgBarsL)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8516DE"/><stop offset="1" stop-color="#26044C"/></linearGradient>
+<radialGradient id="bgl" cx=".28" cy=".18" r=".8"><stop offset="0" stop-color="#D08CFF" stop-opacity=".55"/><stop offset="1" stop-color="#D08CFF" stop-opacity="0"/></radialGradient>
+<radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F3E4FF" stop-opacity=".55"/><stop offset="1" stop-color="#F3E4FF" stop-opacity="0"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFF0C2"/><stop offset=".4" stop-color="#F4C462"/><stop offset="1" stop-color="#B06E22"/></linearGradient>
+<linearGradient id="goldB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#9A5C1A"/><stop offset="1" stop-color="#D9A24A"/></linearGradient>
+<linearGradient id="silk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#DCC4FF"/></linearGradient>
+</defs><clipPath id="r"><rect width="100" height="100" rx="23"/></clipPath><g clip-path="url(#r)"><rect width="100" height="100" fill="url(#bg)"/><rect width="100" height="100" fill="url(#bgl)"/>
+<circle cx="50" cy="50" r="30" fill="url(#halo)"/>
+<g transform="rotate(-22 50 50)"><path d="M84 50 A34 11.5 0 0 0 16 50" fill="none" stroke="url(#goldB)" stroke-width="5.5"/></g>
+<path d="M50 21 C53.19 46.81 53.19 46.81 79 50 C53.19 53.19 53.19 53.19 50 79 C46.81 53.19 46.81 53.19 21 50 C46.81 46.81 46.81 46.81 50 21Z" fill="url(#silk)"/>
+<g transform="rotate(-22 50 50)"><path d="M16 50 A34 11.5 0 0 0 84 50" fill="none" stroke="url(#gold)" stroke-width="5.5" stroke-linecap="round"/>
+<circle cx="84" cy="50" r="5.2" fill="url(#gold)"/></g></g></svg>

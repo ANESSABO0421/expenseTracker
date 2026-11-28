@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, TextInput, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, Image, StyleSheet, Dimensions,
@@ -5,29 +6,33 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import Animated, { FadeInRight, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInRight, FadeOutLeft, ZoomIn, useAnimatedStyle, useSharedValue, withSpring, withTiming, withRepeat, withSequence } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
 import Toast from 'react-native-toast-message';
 import { useStore, GoalPlan } from '../store/useStore';
 import { api } from '../utils/api';
 import { formatCurrency, toBaseAmount } from '../utils/formatCurrency';
 import { useTheme, brand, radius, shadow, CURRENCY_SYMBOLS } from '../theme';
-import { IconButton, PressableScale, PrimaryButton } from '../components/ui';
+import { PressableScale } from '../components/ui';
+import Button3D from '../components/ui/Button3D';
+import { StatusBar } from 'expo-status-bar';
+import { useIsFocused } from '@react-navigation/native';
 
 const { width } = Dimensions.get('window');
-const TILE_W = (width - 40 - 20) / 3;
-const GOAL_GRADIENT = [brand.gold, brand.emerald] as const;
+const CARD_W = (width - 40 - 12) / 2;
+const GOAL_GRADIENT = [brand.hot, brand.primaryDeep] as const;
 
-const CATEGORY_OPTIONS: { key: string; label: string; emoji: string; category: string }[] = [
-  { key: 'macbook', label: 'MacBook', emoji: '💻', category: 'tech' },
-  { key: 'phone', label: 'Phone', emoji: '📱', category: 'tech' },
-  { key: 'car', label: 'Car', emoji: '🚗', category: 'vehicle' },
-  { key: 'home', label: 'Home', emoji: '🏠', category: 'home' },
-  { key: 'travel', label: 'Travel', emoji: '✈️', category: 'travel' },
-  { key: 'education', label: 'Education', emoji: '🎓', category: 'education' },
-  { key: 'wedding', label: 'Wedding', emoji: '❤️', category: 'wedding' },
-  { key: 'gaming', label: 'Gaming Setup', emoji: '🎮', category: 'gaming' },
-  { key: 'custom', label: 'Custom Goal', emoji: '🎯', category: 'custom' },
+type IconName = keyof typeof Ionicons.glyphMap;
+const CATEGORY_OPTIONS: { key: string; label: string; hint: string; emoji: string; category: string; icon: IconName; grad: [string, string] }[] = [
+  { key: 'macbook', label: 'Laptop', hint: 'MacBook, work setup', emoji: '💻', category: 'tech', icon: 'laptop-outline', grad: ['#7DA8FF', '#3A5BD9'] },
+  { key: 'phone', label: 'Phone', hint: 'New handset', emoji: '📱', category: 'tech', icon: 'phone-portrait-outline', grad: ['#B57BFF', '#6A1FD0'] },
+  { key: 'car', label: 'Car or bike', hint: 'Down payment', emoji: '🚗', category: 'vehicle', icon: 'car-sport-outline', grad: ['#FF8F7A', '#D2443A'] },
+  { key: 'home', label: 'Home', hint: 'Rent deposit, house', emoji: '🏠', category: 'home', icon: 'home-outline', grad: ['#5FD3A8', '#14805A'] },
+  { key: 'travel', label: 'Travel', hint: 'Trip, flights', emoji: '✈️', category: 'travel', icon: 'airplane-outline', grad: ['#62D2F2', '#1C82B8'] },
+  { key: 'education', label: 'Education', hint: 'Course, degree', emoji: '🎓', category: 'education', icon: 'school-outline', grad: ['#FFC870', '#D18516'] },
+  { key: 'wedding', label: 'Wedding', hint: 'The big day', emoji: '❤️', category: 'wedding', icon: 'heart-outline', grad: ['#FF8DB8', '#C2306A'] },
+  { key: 'gaming', label: 'Gaming', hint: 'Console, PC build', emoji: '🎮', category: 'gaming', icon: 'game-controller-outline', grad: ['#8C8CFF', '#3B33C9'] },
+  { key: 'custom', label: 'Something else', hint: 'Name your own', emoji: '🎯', category: 'custom', icon: 'sparkles-outline', grad: ['#C77DFF', '#5B0899'] },
 ];
 
 const DEADLINE_PRESETS = [
@@ -39,7 +44,15 @@ const DEADLINE_PRESETS = [
 ];
 
 const TOTAL_STEPS = 5;
-const STEP_TITLES = ['', 'What are you\nsaving for?', 'Make it real', 'How much do\nyou need?', 'By when?', 'Your plan'];
+const STEPS = [
+  { title: '', sub: '' },
+  { title: 'What are you saving for?', sub: 'Pick one. You can rename it next.' },
+  { title: 'Make it yours', sub: 'A name and a photo you will want to see every day.' },
+  { title: 'How much do you need?', sub: 'Your best estimate is fine. You can edit it later.' },
+  { title: 'When do you want it?', sub: 'We will work out what to set aside each month.' },
+  { title: 'Your plan is ready', sub: 'Built from your target, timeline and saving habits.' },
+];
+const QUICK_AMOUNTS = [10000, 25000, 50000, 100000];
 
 export default function GoalCreationScreen({ navigation }: any) {
   const { user, currency, exchangeRates, enableConversion, getGoalPlan, createGoal, transactions } = useStore();
@@ -177,187 +190,204 @@ export default function GoalCreationScreen({ navigation }: any) {
   };
   const current = cta[step];
 
+  const focused = useIsFocused();
+  const sym = CURRENCY_SYMBOLS[currency] || currency;
+  const cat = category || CATEGORY_OPTIONS[CATEGORY_OPTIONS.length - 1];
+  const amountNum = Number(targetAmount) || 0;
+
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]} edges={['top']}>
+    <View style={[styles.container, { backgroundColor: c.bg }]}>
+      {focused && <StatusBar style="light" />}
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        {/* Header + progress */}
-        <View style={styles.header}>
-          <IconButton icon={step === 1 ? 'close' : 'chevron-back'} onPress={goBack} />
-          <View style={{ flex: 1, marginHorizontal: 16 }}>
-            <View style={[styles.progressTrack, { backgroundColor: c.surfaceAlt }]}>
-              <Animated.View style={[styles.progressFill, progressStyle]}>
-                <LinearGradient colors={GOAL_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-              </Animated.View>
+        {/* Immersive header: back, step pills, title */}
+        <LinearGradient colors={['#9A2BE6', '#4A0780']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+          style={[styles.band, { paddingTop: insets.top + 10 }]}>
+          <View style={[styles.ring, { right: -80, top: -110 }]} />
+          <View style={styles.bandTop}>
+            <Button3D tone="glass" depth={3} onPress={goBack} shape={{ width: 42, height: 42, borderRadius: 21 }} accessibilityLabel={step === 1 ? 'Close' : 'Back'}>
+              <Ionicons name={step === 1 ? 'close' : 'chevron-back'} size={20} color="#FFF" />
+            </Button3D>
+            <View style={styles.pills}>
+              {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
+                <StepPill key={i} state={i + 1 < step ? 'done' : i + 1 === step ? 'active' : 'todo'} />
+              ))}
             </View>
+            <Text style={styles.stepCount}>{step}/{TOTAL_STEPS}</Text>
           </View>
-          <Text style={[styles.stepCount, { color: c.textSecondary }]}>{step}/{TOTAL_STEPS}</Text>
-        </View>
+          <Animated.View key={`t${step}`} entering={FadeInDown.duration(380)}>
+            <Text style={styles.bandTitle}>{STEPS[step].title}</Text>
+            <Text style={styles.bandSub}>{STEPS[step].sub}</Text>
+          </Animated.View>
+        </LinearGradient>
 
         <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <Animated.View key={step} entering={FadeInRight.duration(280)}>
-            <Text style={styles.eyebrow}>STEP {step} OF {TOTAL_STEPS}</Text>
-            <Text style={[styles.title, { color: c.text }]}>{STEP_TITLES[step]}</Text>
+          <Animated.View key={step} entering={FadeInRight.springify().damping(18)} exiting={FadeOutLeft.duration(150)}>
 
             {/* Step 1 — category */}
             {step === 1 && (
               <View style={styles.grid}>
-                {CATEGORY_OPTIONS.map(opt => (
-                  <PressableScale key={opt.key} onPress={() => selectCategory(opt)} scaleTo={0.93}
-                    style={[styles.tile, { backgroundColor: c.surface, borderColor: category?.key === opt.key ? brand.gold : c.border }, shadow(c, 1)]}>
-                    <View style={[styles.tileEmoji, { backgroundColor: c.surfaceAlt }]}>
-                      <Text style={{ fontSize: 28 }}>{opt.emoji}</Text>
-                    </View>
-                    <Text style={[styles.tileLabel, { color: c.text }]} numberOfLines={1}>{opt.label}</Text>
-                  </PressableScale>
-                ))}
+                {CATEGORY_OPTIONS.map((opt, i) => {
+                  const sel = category?.key === opt.key;
+                  return (
+                    <Animated.View key={opt.key} entering={FadeInDown.delay(i * 45).springify().damping(16)}>
+                      <PressableScale onPress={() => selectCategory(opt)} scaleTo={0.95}
+                        style={[styles.card, { backgroundColor: c.surface, borderColor: sel ? brand.primary : c.border }]}>
+                        <GlossIcon icon={opt.icon} grad={opt.grad} size={48} />
+                        <Text style={[styles.cardLabel, { color: c.text }]} numberOfLines={1}>{opt.label}</Text>
+                        <Text style={[styles.cardHint, { color: c.textSecondary }]} numberOfLines={1}>{opt.hint}</Text>
+                      </PressableScale>
+                    </Animated.View>
+                  );
+                })}
               </View>
             )}
 
-            {/* Step 2 — name + image */}
+            {/* Step 2 — live goal card preview */}
             {step === 2 && (
               <View>
-                <Text style={[styles.sub, { color: c.textSecondary }]}>Give it a name, and a picture to look at every day.</Text>
-                <View style={[styles.inputWrap, { backgroundColor: c.surface, borderColor: c.border }]}>
-                  <Text style={{ fontSize: 22 }}>{category?.emoji || '🎯'}</Text>
-                  <TextInput
-                    value={title}
-                    onChangeText={setTitle}
-                    placeholder='e.g. MacBook Pro 14"'
-                    placeholderTextColor={c.textTertiary}
-                    style={[styles.input, { color: c.text }]}
-                    selectionColor={brand.gold}
-                    autoFocus
-                  />
-                </View>
-
-                <PressableScale onPress={() => pickImage(false)} disabled={isUploadingImage} scaleTo={0.98}
-                  style={[styles.photo, { backgroundColor: c.surface, borderColor: c.border }]}>
+                <PressableScale onPress={() => pickImage(false)} disabled={isUploadingImage} scaleTo={0.98} style={styles.preview}>
                   {imageUri ? (
                     <Image source={{ uri: imageUri }} style={StyleSheet.absoluteFill} />
                   ) : (
-                    <LinearGradient colors={isDark ? ['#2A2418', '#16171D'] : ['#FFF6EA', '#FFFFFF']} style={[StyleSheet.absoluteFill, styles.center]}>
-                      <View style={[styles.photoIcon, { backgroundColor: 'rgba(212,178,106,0.18)' }]}>
-                        <Ionicons name="image" size={26} color={brand.gold} />
-                      </View>
-                      <Text style={[styles.photoHint, { color: c.textSecondary }]}>Tap to add a cover photo</Text>
+                    <LinearGradient colors={cat.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill}>
+                      <View style={[styles.ring, { width: 260, height: 260, borderRadius: 130, right: -90, top: -90 }]} />
+                      <Ionicons name={cat.icon} size={130} color="rgba(255,255,255,0.14)" style={{ position: 'absolute', right: -10, bottom: -14 }} />
                     </LinearGradient>
                   )}
-                  {(imageUri || isUploadingImage) && (
-                    <View style={styles.photoBar}>
-                      {isUploadingImage ? <ActivityIndicator color="#FFF" /> : (
-                        <>
-                          <Ionicons name="camera" size={15} color="#FFF" />
-                          <Text style={styles.photoBarText}>Change photo</Text>
-                        </>
-                      )}
-                    </View>
-                  )}
+                  <LinearGradient colors={['transparent', 'rgba(0,0,0,0.55)']} start={{ x: 0, y: 0.35 }} end={{ x: 0, y: 1 }} style={StyleSheet.absoluteFill} />
+                  <View style={styles.previewChip}>
+                    {isUploadingImage ? <ActivityIndicator color="#FFF" size="small" /> : <Ionicons name="image-outline" size={14} color="#FFF" />}
+                    <Text style={styles.previewChipText}>{imageUri ? 'Change photo' : 'Add photo'}</Text>
+                  </View>
+                  <View style={styles.previewBottom}>
+                    <GlossIcon icon={cat.icon} grad={cat.grad} size={40} />
+                    <Text style={styles.previewTitle} numberOfLines={1}>{title || 'Your goal'}</Text>
+                  </View>
                 </PressableScale>
 
-                <PressableScale onPress={() => pickImage(true)} style={styles.cameraLink}>
-                  <Ionicons name="camera-outline" size={16} color={brand.primary} />
-                  <Text style={styles.cameraLinkText}>Take a photo instead</Text>
-                </PressableScale>
+                <Text style={[styles.label, { color: c.textSecondary }]}>Goal name</Text>
+                <View style={[styles.inputWrap, { backgroundColor: c.surface, borderColor: c.border }]}>
+                  <TextInput value={title} onChangeText={setTitle} placeholder='e.g. MacBook Pro 14"' placeholderTextColor={c.textTertiary}
+                    style={[styles.input, { color: c.text }]} selectionColor={brand.primary} autoFocus maxLength={40} />
+                  {!!title && <Text style={{ color: c.textTertiary, fontSize: 12, fontFamily: F.medium }}>{title.length}/40</Text>}
+                </View>
+
+                <View style={styles.photoRow}>
+                  <PhotoButton icon="images-outline" label="Gallery" onPress={() => pickImage(false)} />
+                  <PhotoButton icon="camera-outline" label="Camera" onPress={() => pickImage(true)} />
+                </View>
               </View>
             )}
 
             {/* Step 3 — target amount */}
             {step === 3 && (
               <View>
-                <View style={[styles.amountCard, { backgroundColor: c.surface }, shadow(c, 1)]}>
-                  <Text style={[styles.amountSymbol, { color: brand.gold }]}>{CURRENCY_SYMBOLS[currency] || currency}</Text>
-                  <TextInput
-                    value={targetAmount}
-                    onChangeText={setTargetAmount}
-                    placeholder="0"
-                    placeholderTextColor={c.textTertiary}
-                    keyboardType="decimal-pad"
-                    autoFocus
-                    selectionColor={brand.gold}
-                    style={[styles.amountInput, { color: c.text }]}
-                  />
+                <View style={[styles.amountCard, { backgroundColor: c.surface, borderColor: c.border }]}>
+                  <GlossIcon icon={cat.icon} grad={cat.grad} size={44} />
+                  <Text style={[styles.amountFor, { color: c.textSecondary }]} numberOfLines={1}>{title}</Text>
+                  <View style={styles.amountRow}>
+                    <Text style={[styles.amountSymbol, { color: brand.primary }]}>{sym}</Text>
+                    <Text style={[styles.amountInput, { color: targetAmount ? c.text : c.textTertiary }]}>
+                      {amountNum ? amountNum.toLocaleString('en-IN') : '0'}
+                    </Text>
+                    <TextInput value={targetAmount} onChangeText={t => setTargetAmount(t.replace(/[^0-9.]/g, ''))}
+                      keyboardType="decimal-pad" autoFocus caretHidden style={styles.ghostInput} accessibilityLabel="Target amount" />
+                  </View>
+                </View>
+                <View style={styles.quickRow}>
+                  {QUICK_AMOUNTS.map(q => (
+                    <PressableScale key={q} onPress={() => setTargetAmount(String(amountNum + q))} scaleTo={0.92}
+                      style={[styles.quick, { backgroundColor: c.surfaceAlt }]}>
+                      <Text style={[styles.quickText, { color: c.text }]}>+{q >= 100000 ? `${q / 100000}L` : `${q / 1000}k`}</Text>
+                    </PressableScale>
+                  ))}
                 </View>
                 {avgMonthlySaving > 0 && (
                   <View style={[styles.hint, { backgroundColor: c.incomeSoft }]}>
                     <Ionicons name="trending-up" size={16} color={brand.income} />
                     <Text style={[styles.hintText, { color: c.text }]}>
-                      You save about <Text style={{ fontWeight: '900' }}>{formatCurrency(avgMonthlySaving, currency, rates)}/mo</Text> on average.
+                      You save about <Text style={{ fontFamily: F.bold }}>{formatCurrency(avgMonthlySaving, currency, rates)} a month</Text>.
+                      {amountNum > 0 ? ` That's about ${Math.ceil(amountNum / avgMonthlySaving)} months at your current pace.` : ''}
                     </Text>
                   </View>
                 )}
               </View>
             )}
 
-            {/* Step 4 — deadline */}
+            {/* Step 4 — timeline */}
             {step === 4 && (
-              <View style={{ gap: 10, marginTop: 20 }}>
-                {DEADLINE_PRESETS.map(p => {
+              <View style={{ gap: 12 }}>
+                {DEADLINE_PRESETS.map((p, i) => {
                   const selected = deadlineMonths === p.months;
                   const d = deadlineDate(p.months);
-                  const perMonth = p.months && Number(targetAmount) ? Number(targetAmount) / p.months : null;
+                  const perMonth = p.months && amountNum ? amountNum / p.months : null;
                   return (
-                    <PressableScale key={p.label} onPress={() => setDeadlineMonths(p.months)} scaleTo={0.98}
-                      style={[styles.option, { backgroundColor: selected ? 'rgba(212,178,106,0.12)' : c.surface, borderColor: selected ? brand.gold : c.border }]}>
-                      <View style={[styles.optionIcon, { backgroundColor: selected ? brand.gold : c.surfaceAlt }]}>
-                        <Ionicons name={p.icon} size={18} color={selected ? '#FFF' : c.textSecondary} />
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={[styles.optionTitle, { color: c.text }]}>{p.label}</Text>
-                        <Text style={[styles.optionSub, { color: c.textSecondary }]}>
-                          {d ? `By ${new Date(d).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}` : 'Save at your own pace'}
-                          {perMonth ? ` · ~${formatCurrency(perMonth, currency, null)}/mo` : ''}
-                        </Text>
-                      </View>
-                      <View style={[styles.radio, { borderColor: selected ? brand.gold : c.border }]}>
-                        {selected && <View style={styles.radioDot} />}
-                      </View>
-                    </PressableScale>
+                    <Animated.View key={p.label} entering={FadeInDown.delay(i * 50).springify().damping(16)}>
+                      <PressableScale onPress={() => setDeadlineMonths(p.months)} scaleTo={0.98}
+                        style={[styles.option, { backgroundColor: selected ? brand.primary : c.surface, borderColor: selected ? brand.primary : c.border }]}>
+                        <View style={{ flex: 1 }}>
+                          <Text style={[styles.optionTitle, { color: selected ? '#FFF' : c.text }]}>{p.label}</Text>
+                          <Text style={[styles.optionSub, { color: selected ? 'rgba(255,255,255,0.75)' : c.textSecondary }]}>
+                            {d ? `Done by ${new Date(d).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}` : 'Save whenever you can'}
+                          </Text>
+                        </View>
+                        {perMonth ? (
+                          <View style={{ alignItems: 'flex-end' }}>
+                            <Text style={[styles.optionAmt, { color: selected ? '#FFF' : c.text }]}>{formatCurrency(perMonth, currency, null)}</Text>
+                            <Text style={[styles.optionSub, { color: selected ? 'rgba(255,255,255,0.75)' : c.textSecondary }]}>a month</Text>
+                          </View>
+                        ) : (
+                          <Ionicons name="infinite" size={22} color={selected ? '#FFF' : c.textSecondary} />
+                        )}
+                      </PressableScale>
+                    </Animated.View>
                   );
                 })}
               </View>
             )}
 
-            {/* Step 5 — AI plan */}
+            {/* Step 5 — plan */}
             {step === 5 && (
-              isGeneratingPlan || !plan ? (
-                <View style={styles.thinking}>
-                  <ActivityIndicator size="large" color={brand.gold} />
-                  <Text style={[styles.thinkingText, { color: c.textSecondary }]}>Crafting your plan…</Text>
-                </View>
-              ) : (
-                <View style={{ marginTop: 20 }}>
-                  <LinearGradient colors={GOAL_GRADIENT} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.planHero}>
-                    <View style={styles.planBlob} />
-                    <Text style={styles.planEmoji}>{category?.emoji || '🎯'}</Text>
-                    <Text style={styles.planTitle} numberOfLines={1}>{title}</Text>
-                    <Text style={styles.planTarget}>{formatCurrency(Number(targetAmount), currency, null)}</Text>
-                    <Text style={styles.planQuote}>“{plan.motivationalLine}”</Text>
-                  </LinearGradient>
+              isGeneratingPlan || !plan ? <PlanLoading /> : (
+                <View>
+                  <Animated.View entering={ZoomIn.springify().damping(14)}>
+                    <LinearGradient colors={cat.grad} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.planHero}>
+                      <View style={[styles.ring, { width: 240, height: 240, borderRadius: 120, right: -80, top: -90 }]} />
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                        <GlossIcon icon={cat.icon} grad={['rgba(255,255,255,0.35)', 'rgba(255,255,255,0.1)']} size={46} />
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.planTitle} numberOfLines={1}>{title}</Text>
+                          <Text style={styles.planTarget}>Target {formatCurrency(amountNum, currency, null)}</Text>
+                        </View>
+                      </View>
+                      <Text style={styles.planBig}>{formatCurrency(plan.requiredMonthly, currency, rates)}</Text>
+                      <Text style={styles.planBigLabel}>to set aside each month</Text>
+                      <Text style={styles.planQuote}>{plan.motivationalLine}</Text>
+                    </LinearGradient>
+                  </Animated.View>
 
                   <View style={styles.planStats}>
                     {[
-                      { value: plan.requiredMonthly, label: 'Monthly' },
-                      { value: plan.requiredWeekly, label: 'Weekly' },
-                      { value: plan.requiredDaily, label: 'Daily' },
-                    ].map(({ value, label }) => (
-                      <View key={label} style={[styles.planStat, { backgroundColor: c.surface }, shadow(c, 1)]}>
-                        <Text style={[styles.planStatValue, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>
-                          {formatCurrency(value, currency, rates)}
-                        </Text>
-                        <Text style={[styles.planStatLabel, { color: c.textSecondary }]}>{label.toUpperCase()}</Text>
-                      </View>
+                      { value: plan.requiredWeekly, label: 'Each week', icon: 'calendar-outline' as IconName },
+                      { value: plan.requiredDaily, label: 'Each day', icon: 'sunny-outline' as IconName },
+                    ].map(({ value, label, icon }, i) => (
+                      <Animated.View key={label} entering={FadeInDown.delay(150 + i * 80).springify()} style={[styles.planStat, { backgroundColor: c.surface, borderColor: c.border }]}>
+                        <Ionicons name={icon} size={18} color={brand.primary} />
+                        <Text style={[styles.planStatValue, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>{formatCurrency(value, currency, rates)}</Text>
+                        <Text style={[styles.planStatLabel, { color: c.textSecondary }]}>{label}</Text>
+                      </Animated.View>
                     ))}
                   </View>
 
-                  <View style={[styles.hint, { backgroundColor: c.surfaceAlt, marginTop: 14 }]}>
-                    <Ionicons name="flag" size={15} color={brand.gold} />
+                  <Animated.View entering={FadeInDown.delay(320).springify()} style={[styles.hint, { backgroundColor: c.surfaceAlt }]}>
+                    <Ionicons name="flag-outline" size={16} color={brand.primary} />
                     <Text style={[styles.hintText, { color: c.text }]}>
-                      Projected finish{' '}
-                      <Text style={{ fontWeight: '900' }}>
+                      On track to finish by{' '}
+                      <Text style={{ fontFamily: F.bold }}>
                         {new Date(plan.projectedCompletionDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                       </Text>
                     </Text>
-                  </View>
+                  </Animated.View>
                 </View>
               )
             )}
@@ -365,74 +395,127 @@ export default function GoalCreationScreen({ navigation }: any) {
         </ScrollView>
 
         {current && (
-          <View style={[styles.bottomBar, { backgroundColor: c.bg, paddingBottom: Math.max(insets.bottom, 16) }]}>
-            <PrimaryButton
-              title={current.title}
-              onPress={current.onPress}
-              loading={current.loading}
-              disabled={current.disabled}
-              colors={GOAL_GRADIENT}
-              trailing={step < 5 ? <Ionicons name="arrow-forward" size={18} color="#FFF" /> : undefined}
-            />
+          <View style={[styles.bottomBar, { backgroundColor: c.bg, borderTopColor: c.border, paddingBottom: Math.max(insets.bottom, 16) }]}>
+            <Button3D tone="violet" depth={5} onPress={current.onPress} disabled={current.disabled || current.loading}
+              shape={{ width: width - 40, height: 58, borderRadius: 29 }} contentStyle={{ flexDirection: 'row', gap: 8 }}
+              accessibilityRole="button" accessibilityLabel={current.title}>
+              {current.loading ? <ActivityIndicator color="#FFF" /> : <>
+                <Text style={styles.ctaText}>{step === 5 ? 'Start saving' : current.title}</Text>
+                <Ionicons name={step === 5 ? 'checkmark' : 'arrow-forward'} size={19} color="#FFF" />
+              </>}
+            </Button3D>
           </View>
         )}
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
+  );
+}
+
+// ── Pieces ─────────────────────────────────────────────────────────────────
+function StepPill({ state }: { state: 'done' | 'active' | 'todo' }) {
+  const w = useSharedValue(state === 'active' ? 26 : 8);
+  useEffect(() => { w.value = withSpring(state === 'active' ? 26 : 8, { damping: 16, stiffness: 200 }); }, [state]);
+  const st = useAnimatedStyle(() => ({ width: w.value }));
+  return <Animated.View style={[styles.pill, { backgroundColor: state === 'todo' ? 'rgba(255,255,255,0.28)' : state === 'active' ? '#FFF' : '#F5C76A' }, st]} />;
+}
+
+function GlossIcon({ icon, grad, size }: { icon: IconName; grad: [string, string]; size: number }) {
+  return (
+    <View style={{ width: size, height: size + 4 }}>
+      <View style={{ position: 'absolute', top: 4, width: size, height: size, borderRadius: size * 0.32, backgroundColor: 'rgba(0,0,0,0.22)' }} />
+      <LinearGradient colors={grad} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }}
+        style={{ width: size, height: size, borderRadius: size * 0.32, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
+        <View style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '45%', backgroundColor: 'rgba(255,255,255,0.22)' }} />
+        <Ionicons name={icon} size={size * 0.48} color="#FFF" />
+      </LinearGradient>
+    </View>
+  );
+}
+
+function PhotoButton({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
+  const { c, isDark } = useTheme();
+  return (
+    <Button3D tone={isDark ? 'dark' : 'light'} depth={4} onPress={onPress} shape={{ width: (width - 52) / 2, height: 52, borderRadius: 18 }}
+      contentStyle={{ flexDirection: 'row', gap: 8 }} accessibilityLabel={label}>
+      <Ionicons name={icon} size={18} color={isDark ? '#FFF' : brand.primaryDeep} />
+      <Text style={{ color: c.text, fontSize: 15, fontFamily: F.semibold }}>{label}</Text>
+    </Button3D>
+  );
+}
+
+function PlanLoading() {
+  const { c } = useTheme();
+  const r = useSharedValue(0);
+  useEffect(() => { r.value = withRepeat(withSequence(withTiming(1, { duration: 700 }), withTiming(0, { duration: 700 })), -1); }, []);
+  const st = useAnimatedStyle(() => ({ transform: [{ scale: 0.9 + r.value * 0.15 }, { rotate: `${r.value * 20 - 10}deg` }], opacity: 0.7 + r.value * 0.3 }));
+  return (
+    <View style={styles.thinking}>
+      <Animated.View style={st}>
+        <GlossIcon icon="sparkles" grad={['#C77DFF', '#5B0899']} size={64} />
+      </Animated.View>
+      <Text style={[styles.thinkingText, { color: c.text }]}>Working out your plan</Text>
+      <Text style={[styles.thinkingSub, { color: c.textSecondary }]}>Looking at your target, timeline and saving habits</Text>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  center: { alignItems: 'center', justifyContent: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 6 },
-  progressTrack: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 4, overflow: 'hidden' },
-  stepCount: { fontSize: 13, fontWeight: '800', minWidth: 28, textAlign: 'right' },
+  band: { paddingHorizontal: 20, paddingBottom: 26, borderBottomLeftRadius: 32, borderBottomRightRadius: 32, overflow: 'hidden' },
+  ring: { position: 'absolute', width: 240, height: 240, borderRadius: 120, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.16)' },
+  bandTop: { flexDirection: 'row', alignItems: 'center', gap: 14, marginBottom: 18 },
+  pills: { flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center' },
+  pill: { height: 8, borderRadius: 4 },
+  stepCount: { color: 'rgba(255,255,255,0.8)', fontSize: 13, fontFamily: F.semibold },
+  bandTitle: { color: '#FFF', fontSize: 30, fontFamily: F.bold, letterSpacing: -0.8, lineHeight: 35 },
+  bandSub: { color: 'rgba(255,255,255,0.75)', fontSize: 14.5, fontFamily: F.regular, marginTop: 6, lineHeight: 20 },
 
-  eyebrow: { color: brand.gold, fontSize: 11, fontWeight: '900', letterSpacing: 1.3, marginBottom: 8, marginTop: 8 },
-  title: { fontSize: 31, fontWeight: '900', lineHeight: 37, letterSpacing: -0.8 },
-  sub: { fontSize: 14.5, lineHeight: 21, marginTop: 8 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  card: { width: CARD_W, borderRadius: 24, borderWidth: 1.5, padding: 16, gap: 4 },
+  cardLabel: { fontSize: 16, fontFamily: F.semibold, marginTop: 10 },
+  cardHint: { fontSize: 12.5, fontFamily: F.regular },
 
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 22 },
-  tile: { width: TILE_W, alignItems: 'center', paddingVertical: 16, borderRadius: 18, borderWidth: 1.5, gap: 10 },
-  tileEmoji: { width: 56, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  tileLabel: { fontSize: 12.5, fontWeight: '800', paddingHorizontal: 4 },
+  preview: { height: 210, borderRadius: 28, overflow: 'hidden' },
+  previewChip: { position: 'absolute', top: 14, right: 14, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(0,0,0,0.35)', paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20 },
+  previewChipText: { color: '#FFF', fontSize: 12.5, fontFamily: F.semibold },
+  previewBottom: { position: 'absolute', left: 18, right: 18, bottom: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  previewTitle: { flex: 1, color: '#FFF', fontSize: 24, fontFamily: F.bold, letterSpacing: -0.5 },
+  label: { fontSize: 13, fontFamily: F.semibold, marginTop: 22, marginBottom: 8 },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1.5, borderRadius: 18, paddingHorizontal: 16 },
+  input: { flex: 1, fontSize: 17, fontFamily: F.semibold, paddingVertical: 16 },
+  photoRow: { flexDirection: 'row', gap: 12, marginTop: 16 },
 
-  inputWrap: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: 16, marginTop: 20 },
-  input: { flex: 1, fontSize: 17, fontWeight: '700', paddingVertical: 16 },
-  photo: { height: 180, borderRadius: 20, borderWidth: 1, overflow: 'hidden', marginTop: 14 },
-  photoIcon: { width: 54, height: 54, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  photoHint: { fontSize: 13.5, fontWeight: '700', marginTop: 10 },
-  photoBar: { position: 'absolute', bottom: 0, left: 0, right: 0, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, backgroundColor: 'rgba(0,0,0,0.45)' },
-  photoBarText: { color: '#FFF', fontSize: 13, fontWeight: '800' },
-  cameraLink: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center', marginTop: 14, padding: 6 },
-  cameraLinkText: { color: brand.primary, fontSize: 14, fontWeight: '800' },
+  amountCard: { alignItems: 'center', borderRadius: 28, borderWidth: 1.5, paddingVertical: 26, paddingHorizontal: 20 },
+  amountFor: { fontSize: 14, fontFamily: F.medium, marginTop: 10 },
+  amountRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 },
+  amountSymbol: { fontSize: 34, fontFamily: F.semibold },
+  amountInput: { fontSize: 52, fontFamily: F.bold, letterSpacing: -1.5 },
+  ghostInput: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, opacity: 0.02, color: 'transparent' },
+  quickRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
+  quick: { flex: 1, borderRadius: 14, paddingVertical: 12, alignItems: 'center' },
+  quickText: { fontSize: 14, fontFamily: F.semibold },
+  hint: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: 18, padding: 14, marginTop: 14 },
+  hintText: { flex: 1, fontSize: 13.5, lineHeight: 19, fontFamily: F.regular },
 
-  amountCard: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 22, paddingVertical: 30, marginTop: 22 },
-  amountSymbol: { fontSize: 34, fontWeight: '800' },
-  amountInput: { fontSize: 48, fontWeight: '900', minWidth: 100, letterSpacing: -1.5, paddingVertical: 0 },
-  hint: { flexDirection: 'row', alignItems: 'center', gap: 10, borderRadius: radius.md, padding: 14, marginTop: 14 },
-  hintText: { flex: 1, fontSize: 13.5, lineHeight: 19 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 18, borderRadius: 22, borderWidth: 1.5 },
+  optionTitle: { fontSize: 17, fontFamily: F.semibold },
+  optionSub: { fontSize: 12.5, fontFamily: F.regular, marginTop: 2 },
+  optionAmt: { fontSize: 16, fontFamily: F.bold },
 
-  option: { flexDirection: 'row', alignItems: 'center', gap: 14, padding: 14, borderRadius: 18, borderWidth: 1.5 },
-  optionIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  optionTitle: { fontSize: 16, fontWeight: '800' },
-  optionSub: { fontSize: 12.5, fontWeight: '500', marginTop: 2 },
-  radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: brand.gold },
+  thinking: { paddingVertical: 60, alignItems: 'center' },
+  thinkingText: { marginTop: 22, fontSize: 18, fontFamily: F.semibold },
+  thinkingSub: { marginTop: 6, fontSize: 13.5, fontFamily: F.regular, textAlign: 'center' },
+  planHero: { borderRadius: 28, padding: 22, overflow: 'hidden' },
+  planTitle: { color: '#FFF', fontSize: 20, fontFamily: F.bold, letterSpacing: -0.4 },
+  planTarget: { color: 'rgba(255,255,255,0.8)', fontSize: 13.5, fontFamily: F.medium, marginTop: 2 },
+  planBig: { color: '#FFF', fontSize: 44, fontFamily: F.bold, letterSpacing: -1.5, marginTop: 24 },
+  planBigLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 14, fontFamily: F.regular },
+  planQuote: { color: '#FFF', fontSize: 14.5, fontFamily: F.medium, lineHeight: 21, marginTop: 18, padding: 14, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.14)', overflow: 'hidden' },
+  planStats: { flexDirection: 'row', gap: 12, marginTop: 14 },
+  planStat: { flex: 1, borderRadius: 22, borderWidth: 1.5, padding: 16, gap: 6 },
+  planStatValue: { fontSize: 20, fontFamily: F.bold },
+  planStatLabel: { fontSize: 12.5, fontFamily: F.regular },
 
-  thinking: { paddingVertical: 70, alignItems: 'center' },
-  thinkingText: { marginTop: 14, fontSize: 14, fontWeight: '600' },
-  planHero: { borderRadius: 24, padding: 22, overflow: 'hidden' },
-  planBlob: { position: 'absolute', width: 180, height: 180, borderRadius: 90, top: -70, right: -50, backgroundColor: 'rgba(255,255,255,0.15)' },
-  planEmoji: { fontSize: 36 },
-  planTitle: { color: '#FFF', fontSize: 22, fontWeight: '900', marginTop: 8, letterSpacing: -0.4 },
-  planTarget: { color: 'rgba(255,255,255,0.9)', fontSize: 15, fontWeight: '800', marginTop: 2 },
-  planQuote: { color: '#FFF', fontSize: 15, fontStyle: 'italic', fontWeight: '600', lineHeight: 22, marginTop: 14 },
-  planStats: { flexDirection: 'row', gap: 10, marginTop: 14 },
-  planStat: { flex: 1, borderRadius: 16, paddingVertical: 16, paddingHorizontal: 8, alignItems: 'center' },
-  planStatValue: { fontSize: 16, fontWeight: '900' },
-  planStatLabel: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.6, marginTop: 4 },
-
-  bottomBar: { paddingHorizontal: 20, paddingTop: 10 },
+  bottomBar: { paddingHorizontal: 20, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth },
+  ctaText: { color: '#FFF', fontSize: 17, fontFamily: F.bold },
 });

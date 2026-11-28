@@ -1,53 +1,81 @@
+import { F } from '../theme/fonts';
 import React, { useState, useEffect } from 'react';
 import {
-  View, Text, TextInput, KeyboardAvoidingView, Platform, ScrollView, Dimensions, StyleSheet, TextInputProps,
+  View, Text, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, Dimensions, StyleSheet, TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
-  FadeInDown, FadeInUp, FadeIn, LinearTransition, useAnimatedStyle, withSpring, withRepeat, withTiming, useSharedValue, Easing,
+  FadeInDown, FadeInUp, FadeOutUp, LinearTransition, useAnimatedStyle, withSpring, withTiming, useSharedValue, interpolateColor,
 } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
 import { StatusBar } from 'expo-status-bar';
 import { useStore } from '../store/useStore';
 import { useGoogleAuth } from '../utils/useGoogleAuth';
-import SpendovaLogo from '../components/SpendovaLogo';
+import CoinTowers3D from '../components/CoinTowers3D';
+import Button3D from '../components/ui/Button3D';
+import Onboarding from '../components/Onboarding';
 import { useTheme, brand, radius } from '../theme';
-import { PressableScale, PrimaryButton } from '../components/ui';
+import { PressableScale, Segmented } from '../components/ui';
 
 const { height, width } = Dimensions.get('window');
-const TAB_W = width - 48 - 8;
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
-const FEATURES: { icon: IconName; label: string }[] = [
-  { icon: 'sparkles', label: 'AI insights' },
-  { icon: 'scan', label: 'Scan bills' },
-  { icon: 'flag', label: 'Smart goals' },
-];
-
-function Field({ icon, right, ...props }: TextInputProps & { icon: IconName; right?: React.ReactNode }) {
+function Field({ icon, label, right, value, ...props }: TextInputProps & { icon: IconName; label: string; right?: React.ReactNode }) {
   const { c } = useTheme();
-  const [focused, setFocused] = useState(false);
+  const f = useSharedValue(0);
+  const up = useSharedValue(value ? 1 : 0);
+  useEffect(() => { if (value) up.value = withTiming(1, { duration: 160 }); }, [value]);
+  const box = useAnimatedStyle(() => ({
+    borderColor: interpolateColor(f.value, [0, 1], [c.border, brand.primary]),
+    transform: [{ translateY: -2 * f.value }],
+    shadowOpacity: 0.35 * f.value,
+  }));
+  const lbl = useAnimatedStyle(() => ({
+    transform: [{ translateY: -11 * up.value }, { scale: 1 - 0.22 * up.value }],
+  }));
   return (
-    <View style={[styles.field, { backgroundColor: c.surfaceAlt, borderColor: focused ? brand.primary : 'transparent' }]}>
-      <Ionicons name={icon} size={19} color={focused ? brand.primary : c.textTertiary} />
-      <TextInput
-        placeholderTextColor={c.textTertiary}
-        selectionColor={brand.primary}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        style={[styles.fieldInput, { color: c.text }]}
-        {...props}
-      />
+    <Animated.View style={[styles.field, { backgroundColor: c.surfaceAlt }, box]}>
+      <View style={[styles.fieldIcon, { backgroundColor: c.surface }]}>
+        <Ionicons name={icon} size={18} color={brand.primary} />
+      </View>
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        <Animated.Text style={[styles.fieldLabel, { color: c.textSecondary, transformOrigin: 'left' } as any, lbl]}>{label}</Animated.Text>
+        <TextInput
+          value={value}
+          selectionColor={brand.primary}
+          onFocus={() => { f.value = withSpring(1, { damping: 16 }); up.value = withTiming(1, { duration: 160 }); }}
+          onBlur={() => { f.value = withSpring(0, { damping: 16 }); if (!value) up.value = withTiming(0, { duration: 160 }); }}
+          style={[styles.fieldInput, { color: c.text }]}
+          {...props}
+        />
+      </View>
       {right}
-    </View>
+    </Animated.View>
   );
 }
 
+function strength(pw: string) {
+  let s = 0;
+  if (pw.length >= 8) s++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) s++;
+  if (/\d/.test(pw)) s++;
+  if (/[^A-Za-z0-9]/.test(pw)) s++;
+  return s;
+}
+const STRENGTH = [
+  { label: 'Too short', color: '#E5484D' },
+  { label: 'Weak', color: '#F76B15' },
+  { label: 'Okay', color: '#F5C76A' },
+  { label: 'Good', color: '#46C38E' },
+  { label: 'Strong', color: '#1FA971' },
+];
+
 export default function WelcomeScreen() {
-  const [isLogin, setIsLogin] = useState(true);
+  const [showIntro, setShowIntro] = useState(true);
+  const [mode, setMode] = useState<'login' | 'register'>('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -56,18 +84,10 @@ export default function WelcomeScreen() {
   const { login, register, isLoading, error } = useStore();
   const { promptAsync } = useGoogleAuth();
   const { c, isDark, toggle } = useTheme();
-
-  const tabPos = useSharedValue(0);
-  useEffect(() => { tabPos.value = withSpring(isLogin ? 0 : 1, { damping: 18, stiffness: 160 }); }, [isLogin]);
-  const sliderStyle = useAnimatedStyle(() => ({ transform: [{ translateX: tabPos.value * (TAB_W / 2) }] }));
-
-  const float = useSharedValue(0);
-  useEffect(() => {
-    float.value = withRepeat(withTiming(1, { duration: 2400, easing: Easing.inOut(Easing.sin) }), -1, true);
-  }, []);
-  const floatStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -6 * float.value }] }));
+  const isLogin = mode === 'login';
 
   const canSubmit = !!email && !!password && (isLogin || !!name);
+  const pwScore = strength(password);
 
   const handleSubmit = () => {
     if (!canSubmit) return;
@@ -75,55 +95,40 @@ export default function WelcomeScreen() {
     else register(name, email, password);
   };
 
+  if (showIntro) return <Onboarding onDone={() => setShowIntro(false)} />;
+
   return (
-    <View style={[styles.container, { backgroundColor: c.bg }]}>
+    <View style={[styles.container, { backgroundColor: '#3A0668' }]}>
       <StatusBar style="light" animated />
-      {/* Hero */}
-      <LinearGradient colors={c.heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-        <View style={[styles.blob, { width: 260, height: 260, top: -90, right: -90 }]} />
-        <View style={[styles.blob, { width: 160, height: 160, bottom: 30, left: -60 }]} />
-        <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-          <View style={styles.topRow}>
-            <View />
-            <PressableScale onPress={toggle} style={styles.themeBtn}>
-              <Ionicons name={isDark ? 'sunny' : 'moon'} size={18} color="#FFF" />
-            </PressableScale>
-          </View>
-          <Animated.View entering={FadeInDown.duration(700).springify()} style={styles.brandBlock}>
-            <Animated.View style={[styles.logoTile, floatStyle]}>
-              <SpendovaLogo size={64} />
+      <LinearGradient colors={['#A43BEF', '#4A0780']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      <View style={[styles.ring, { width: 420, height: 420, borderRadius: 210, top: -120, right: -160 }]} />
+      <View style={[styles.ring, { width: 300, height: 300, borderRadius: 150, top: 120, left: -170 }]} />
+
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+        <ScrollView contentContainerStyle={{ flexGrow: 1 }} showsVerticalScrollIndicator={false} bounces={false} keyboardShouldPersistTaps="handled">
+          <SafeAreaView edges={['top']}>
+            <View style={styles.topRow}>
+              <Button3D tone="glass" depth={3} onPress={toggle} shape={{ width: 42, height: 42, borderRadius: 21 }} accessibilityLabel="Switch theme">
+                <Ionicons name={isDark ? 'sunny' : 'moon'} size={18} color="#FFF" />
+              </Button3D>
+            </View>
+            <View style={styles.brandBlock}>
+              <CoinTowers3D size={210} />
+              <Animated.Text entering={FadeInDown.delay(500).springify()} style={styles.appName}>Spendova</Animated.Text>
+              <Animated.Text entering={FadeInDown.delay(620).springify()} style={styles.tagline}>Know where every rupee goes</Animated.Text>
+            </View>
+          </SafeAreaView>
+
+          <Animated.View entering={FadeInUp.delay(200).springify().damping(18)} style={[styles.sheet, { backgroundColor: c.surface }]}>
+            <View style={[styles.grabber, { backgroundColor: c.border }]} />
+            <Animated.View key={mode} entering={FadeInDown.duration(320)}>
+              <Text style={[styles.sheetTitle, { color: c.text }]}>{isLogin ? 'Welcome back' : 'Create your account'}</Text>
+              <Text style={[styles.sheetSub, { color: c.textSecondary }]}>
+                {isLogin ? 'Sign in to see your money at a glance.' : 'Free, and it takes under a minute.'}
+              </Text>
             </Animated.View>
-            <Text style={styles.appName}>Spendova</Text>
-            <Text style={styles.tagline}>Money, made effortless.</Text>
-            <View style={styles.features}>
-              {FEATURES.map((f, i) => (
-                <Animated.View key={f.label} entering={FadeIn.delay(300 + i * 120)} style={styles.feature}>
-                  <Ionicons name={f.icon} size={12} color="#FFF" />
-                  <Text style={styles.featureText}>{f.label}</Text>
-                </Animated.View>
-              ))}
-            </View>
-          </Animated.View>
-        </SafeAreaView>
-      </LinearGradient>
 
-      {/* Form sheet */}
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheetWrap}>
-        <Animated.View entering={FadeInUp.delay(120).duration(450)} style={[styles.sheet, { backgroundColor: c.surface }]}>
-          <ScrollView showsVerticalScrollIndicator={false} bounces={false} keyboardShouldPersistTaps="handled">
-            <Text style={[styles.sheetTitle, { color: c.text }]}>{isLogin ? 'Welcome back 👋' : 'Create your account'}</Text>
-            <Text style={[styles.sheetSub, { color: c.textSecondary }]}>
-              {isLogin ? 'Sign in to pick up where you left off.' : 'It takes less than a minute.'}
-            </Text>
-
-            <View style={[styles.tabs, { backgroundColor: c.surfaceAlt }]}>
-              <Animated.View style={[styles.tabSlider, { backgroundColor: c.surface, width: TAB_W / 2 }, sliderStyle]} />
-              {[{ k: true, l: 'Sign in' }, { k: false, l: 'Register' }].map(t => (
-                <PressableScale key={t.l} style={styles.tab} onPress={() => setIsLogin(t.k)} scaleTo={0.97}>
-                  <Text style={[styles.tabText, { color: isLogin === t.k ? c.text : c.textSecondary }]}>{t.l}</Text>
-                </PressableScale>
-              ))}
-            </View>
+            <Segmented value={mode} onChange={setMode} options={[{ key: 'login', label: 'Sign in' }, { key: 'register', label: 'Create account' }]} style={{ marginBottom: 18 }} />
 
             {error ? (
               <Animated.View entering={FadeInDown.duration(300)} style={[styles.errorBox, { backgroundColor: c.expenseSoft }]}>
@@ -132,40 +137,48 @@ export default function WelcomeScreen() {
               </Animated.View>
             ) : null}
 
-            <Animated.View layout={LinearTransition.springify()} style={{ gap: 12 }}>
+            <Animated.View layout={LinearTransition.springify().damping(18)} style={{ gap: 12 }}>
               {!isLogin && (
-                <Animated.View entering={FadeInDown.duration(300)}>
-                  <Field icon="person-outline" value={name} onChangeText={setName} placeholder="Full name" autoCapitalize="words" textContentType="name" />
+                <Animated.View entering={FadeInDown.springify().damping(16)} exiting={FadeOutUp.duration(150)}>
+                  <Field icon="person-outline" label="Full name" value={name} onChangeText={setName} autoCapitalize="words" textContentType="name" />
                 </Animated.View>
               )}
-              <Field icon="mail-outline" value={email} onChangeText={setEmail} placeholder="Email address"
+              <Field icon="mail-outline" label="Email address" value={email} onChangeText={setEmail}
                 keyboardType="email-address" autoCapitalize="none" textContentType="emailAddress" autoComplete="email" />
               <Field
                 icon="lock-closed-outline"
+                label="Password"
                 value={password}
                 onChangeText={setPassword}
-                placeholder="Password"
                 secureTextEntry={!showPassword}
                 autoCapitalize="none"
                 textContentType={isLogin ? 'password' : 'newPassword'}
                 returnKeyType="go"
                 onSubmitEditing={handleSubmit}
                 right={
-                  <PressableScale onPress={() => setShowPassword(s => !s)} hitSlop={10}>
-                    <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={19} color={c.textTertiary} />
+                  <PressableScale onPress={() => setShowPassword(s => !s)} hitSlop={10} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
+                    <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={c.textTertiary} />
                   </PressableScale>
                 }
               />
 
-              <PrimaryButton
-                title={isLogin ? 'Sign in' : 'Create account'}
-                onPress={handleSubmit}
-                loading={isLoading}
-                disabled={!canSubmit}
-                colors={[brand.primary, brand.hot]}
-                trailing={<Ionicons name="arrow-forward" size={18} color="#FFF" />}
-                style={{ marginTop: 6 }}
-              />
+              {!isLogin && password.length > 0 && (
+                <Animated.View entering={FadeInDown.duration(200)} style={styles.strengthRow}>
+                  {[0, 1, 2, 3].map(i => (
+                    <View key={i} style={[styles.strengthBar, { backgroundColor: i < pwScore ? STRENGTH[pwScore].color : c.surfaceAlt }]} />
+                  ))}
+                  <Text style={[styles.strengthText, { color: STRENGTH[pwScore].color }]}>{STRENGTH[pwScore].label}</Text>
+                </Animated.View>
+              )}
+
+              <Button3D tone="violet" depth={5} onPress={handleSubmit} disabled={!canSubmit || isLoading} style={{ marginTop: 8 }}
+                shape={{ width: width - 48, height: 58, borderRadius: 29 }} contentStyle={{ flexDirection: 'row', gap: 8 }}
+                accessibilityRole="button" accessibilityLabel={isLogin ? 'Sign in' : 'Create account'}>
+                {isLoading ? <ActivityIndicator color="#FFF" /> : <>
+                  <Text style={styles.ctaText}>{isLogin ? 'Sign in' : 'Create account'}</Text>
+                  <Ionicons name="arrow-forward" size={19} color="#FFF" />
+                </>}
+              </Button3D>
 
               <View style={styles.divider}>
                 <View style={[styles.dividerLine, { backgroundColor: c.border }]} />
@@ -173,7 +186,9 @@ export default function WelcomeScreen() {
                 <View style={[styles.dividerLine, { backgroundColor: c.border }]} />
               </View>
 
-              <PressableScale onPress={() => promptAsync()} scaleTo={0.97} style={[styles.googleBtn, { borderColor: c.border, backgroundColor: c.surface }]}>
+              <Button3D tone={isDark ? 'dark' : 'light'} depth={5} onPress={() => promptAsync()}
+                shape={{ width: width - 48, height: 56, borderRadius: 28 }} contentStyle={{ flexDirection: 'row', gap: 10 }}
+                accessibilityRole="button" accessibilityLabel="Continue with Google">
                 <Svg width={20} height={20} viewBox="0 0 48 48">
                   <Path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
                   <Path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
@@ -181,14 +196,17 @@ export default function WelcomeScreen() {
                   <Path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z" />
                 </Svg>
                 <Text style={[styles.googleText, { color: c.text }]}>Continue with Google</Text>
-              </PressableScale>
+              </Button3D>
 
-              <Text style={[styles.legal, { color: c.textTertiary }]}>
-                By continuing you agree to keep your finances in great shape. 🧡
-              </Text>
+              <PressableScale onPress={() => setMode(isLogin ? 'register' : 'login')} style={styles.switchRow}>
+                <Text style={[styles.switchText, { color: c.textSecondary }]}>
+                  {isLogin ? 'New to Spendova? ' : 'Already have an account? '}
+                  <Text style={{ color: brand.primary, fontFamily: F.semibold }}>{isLogin ? 'Create an account' : 'Sign in'}</Text>
+                </Text>
+              </PressableScale>
             </Animated.View>
-          </ScrollView>
-        </Animated.View>
+          </Animated.View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </View>
   );
@@ -196,38 +214,35 @@ export default function WelcomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  hero: { height: height * 0.44, overflow: 'hidden' },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 6 },
-  themeBtn: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  brandBlock: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: 36 },
-  logoTile: { width: 88, height: 88, borderRadius: 28, backgroundColor: '#FFF', alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 18, shadowOffset: { width: 0, height: 10 }, elevation: 10 },
-  appName: { color: '#FFF', fontSize: 34, fontWeight: '900', letterSpacing: -1, marginTop: 16 },
-  tagline: { color: 'rgba(255,255,255,0.9)', fontSize: 15, fontWeight: '600', marginTop: 4 },
-  features: { flexDirection: 'row', gap: 8, marginTop: 16 },
-  feature: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: 'rgba(255,255,255,0.2)', paddingHorizontal: 10, paddingVertical: 6, borderRadius: 20 },
-  featureText: { color: '#FFF', fontSize: 12, fontWeight: '800' },
+  ring: { position: 'absolute', borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.12)' },
+  topRow: { flexDirection: 'row', justifyContent: 'flex-end', paddingHorizontal: 20, paddingTop: 6 },
+  brandBlock: { alignItems: 'center', paddingTop: 4, paddingBottom: 30 },
+  appName: { color: '#FFF', fontSize: 40, fontFamily: F.heavy, letterSpacing: -1.5, marginTop: 6 },
+  tagline: { color: 'rgba(255,255,255,0.78)', fontSize: 15, fontFamily: F.regular, marginTop: 4 },
 
-  sheetWrap: { flex: 1, marginTop: -28 },
-  sheet: { flex: 1, borderTopLeftRadius: 30, borderTopRightRadius: 30, paddingHorizontal: 24, paddingTop: 26 },
-  sheetTitle: { fontSize: 24, fontWeight: '900', letterSpacing: -0.6 },
-  sheetSub: { fontSize: 14, fontWeight: '500', marginTop: 4, marginBottom: 18 },
+  sheet: { flexGrow: 1, borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingHorizontal: 24, paddingTop: 12, paddingBottom: 34 },
+  grabber: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, marginBottom: 18 },
+  sheetTitle: { fontSize: 26, fontFamily: F.bold, letterSpacing: -0.7 },
+  sheetSub: { fontSize: 14.5, fontFamily: F.regular, marginTop: 4, marginBottom: 18 },
 
-  tabs: { flexDirection: 'row', borderRadius: 16, padding: 4, marginBottom: 16 },
-  tabSlider: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 12, shadowColor: '#000', shadowOpacity: 0.1, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  tab: { flex: 1, paddingVertical: 11, alignItems: 'center' },
-  tabText: { fontSize: 14.5, fontWeight: '800' },
+  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 14, padding: 12, marginBottom: 14 },
+  errorText: { flex: 1, color: brand.expense, fontSize: 13, fontFamily: F.semibold },
 
-  errorBox: { flexDirection: 'row', alignItems: 'center', gap: 8, borderRadius: 12, padding: 12, marginBottom: 14 },
-  errorText: { flex: 1, color: brand.expense, fontSize: 13, fontWeight: '700' },
+  field: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 62, borderRadius: 20, paddingHorizontal: 10, borderWidth: 1.5,
+    shadowColor: brand.primary, shadowOffset: { width: 0, height: 6 }, shadowRadius: 14 },
+  fieldIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  fieldLabel: { position: 'absolute', left: 0, fontSize: 15.5, fontFamily: F.regular },
+  fieldInput: { fontSize: 15.5, fontFamily: F.semibold, paddingVertical: 0, paddingTop: 16, height: 46 },
 
-  field: { flexDirection: 'row', alignItems: 'center', gap: 12, height: 56, borderRadius: radius.md, paddingHorizontal: 16, borderWidth: 1.5 },
-  fieldInput: { flex: 1, fontSize: 15.5, fontWeight: '600', paddingVertical: 0 },
+  strengthRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: -2 },
+  strengthBar: { flex: 1, height: 5, borderRadius: 3 },
+  strengthText: { fontSize: 12, fontFamily: F.semibold, marginLeft: 6, minWidth: 60, textAlign: 'right' },
 
-  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 8 },
+  ctaText: { color: '#FFF', fontSize: 17, fontFamily: F.bold },
+  divider: { flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 4 },
   dividerLine: { flex: 1, height: 1 },
-  dividerText: { fontSize: 12.5, fontWeight: '600' },
-  googleBtn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, height: 54, borderRadius: radius.md, borderWidth: 1.5 },
-  googleText: { fontSize: 15.5, fontWeight: '800' },
-  legal: { fontSize: 12, textAlign: 'center', marginTop: 6, marginBottom: 30 },
+  dividerText: { fontSize: 12.5, fontFamily: F.medium },
+  googleText: { fontSize: 15.5, fontFamily: F.semibold },
+  switchRow: { alignItems: 'center', paddingVertical: 8, marginTop: 4 },
+  switchText: { fontSize: 14, fontFamily: F.regular },
 });

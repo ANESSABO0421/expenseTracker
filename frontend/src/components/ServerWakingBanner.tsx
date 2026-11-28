@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React from 'react';
 import { View, Text, ActivityIndicator, StyleSheet } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';
@@ -62,6 +63,6 @@ const styles = StyleSheet.create({
     shadowRadius: 14,
     elevation: 8,
   },
-  title: { fontSize: 13.5, fontWeight: '700' },
-  sub: { fontSize: 11.5, fontWeight: '500', marginTop: 1 },
+  title: { fontSize: 13.5, fontFamily: F.bold },
+  sub: { fontSize: 11.5, fontFamily: F.medium, marginTop: 1 },
 });

@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { View, Text, TextInput, FlatList, KeyboardAvoidingView, Platform, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,7 +11,7 @@ import Toast from 'react-native-toast-message';
 import { useStore } from '../store/useStore';
 import { api } from '../utils/api';
 import { useTheme, brand } from '../theme';
-import { IconButton, PressableScale } from '../components/ui';
+import { IconButton, PressableScale, BandHeader } from '../components/ui';
 
 interface ChatMessage {
   id: string;
@@ -116,21 +117,22 @@ export default function ChatAssistantScreen({ navigation }: any) {
     <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]} edges={['top', 'bottom']}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }} keyboardVerticalOffset={8}>
         {/* Header */}
-        <View style={[styles.header, { borderBottomColor: c.border }]}>
+        <BandHeader left={{ icon: 'chevron-back', onPress: () => navigation.goBack() }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             <AiBadge size={42} />
             <View>
-              <Text style={[styles.headerTitle, { color: c.text }]}>Spendova AI</Text>
+              <Text style={[styles.headerTitle, { color: '#FFF' }]}>Spendova AI</Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                 <View style={[styles.onlineDot, { backgroundColor: isSending ? brand.primary : brand.income }]} />
-                <Text style={[styles.headerSubtitle, { color: c.textSecondary }]}>
+                <Text style={[styles.headerSubtitle, { color: 'rgba(255,255,255,0.75)' }]}>
                   {isSending ? 'Thinking…' : `Knows your ${transactions.length} transactions`}
                 </Text>
               </View>
             </View>
           </View>
-          <IconButton icon="close" onPress={() => navigation.goBack()} />
         </View>
+        </BandHeader>
 
         <FlatList
           ref={listRef}
@@ -200,8 +202,8 @@ export default function ChatAssistantScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, borderBottomWidth: StyleSheet.hairlineWidth },
-  headerTitle: { fontSize: 17, fontWeight: '900' },
-  headerSubtitle: { fontSize: 12.5, fontWeight: '600' },
+  headerTitle: { fontSize: 17, fontFamily: F.heavy },
+  headerSubtitle: { fontSize: 12.5, fontFamily: F.semibold },
   onlineDot: { width: 7, height: 7, borderRadius: 4 },
   msgRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '88%' },
   msgRowUser: { alignSelf: 'flex-end' },
@@ -209,10 +211,10 @@ const styles = StyleSheet.create({
   bubble: { paddingHorizontal: 15, paddingVertical: 11, borderRadius: 20, flexShrink: 1 },
   bubbleText: { fontSize: 15, lineHeight: 22 },
   typing: { flexDirection: 'row', gap: 5, paddingVertical: 15 },
-  suggestTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 1, paddingHorizontal: 20, marginBottom: 10 },
+  suggestTitle: { fontSize: 11, fontFamily: F.heavy, letterSpacing: 1, paddingHorizontal: 20, marginBottom: 10 },
   suggestion: { width: 170, borderRadius: 16, borderWidth: 1, padding: 12, gap: 8 },
   suggestionIcon: { width: 28, height: 28, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-  suggestionText: { fontSize: 13.5, fontWeight: '600', lineHeight: 18 },
+  suggestionText: { fontSize: 13.5, fontFamily: F.semibold, lineHeight: 18 },
   composer: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 8, borderTopWidth: StyleSheet.hairlineWidth },
   inputWrap: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, borderRadius: 24, borderWidth: 1, paddingLeft: 16, padding: 5 },
   textInput: { flex: 1, fontSize: 15, maxHeight: 110, paddingTop: 9, paddingBottom: 9 },

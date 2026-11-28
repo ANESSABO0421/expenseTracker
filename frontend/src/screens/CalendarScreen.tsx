@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React, { useState, useMemo, useRef } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
 import { View, Text, StyleSheet, ScrollView } from 'react-native';
@@ -104,7 +105,7 @@ export default function CalendarScreen({ navigation }: any) {
           </Card>
 
           {/* Month summary */}
-          <View style={[styles.monthStrip, { backgroundColor: c.surface }, shadow(c, 1)]}>
+          <View style={[styles.monthStrip, { backgroundColor: c.surface }]}>
             <View style={styles.monthCell}>
               <Text style={[styles.monthLabel, { color: c.textSecondary }]}>Earned this month</Text>
               <Text style={[styles.monthValue, { color: brand.income }]} numberOfLines={1} adjustsFontSizeToFit>
@@ -172,16 +173,16 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   px: { paddingHorizontal: 20 },
   todayBtn: { paddingHorizontal: 14, height: 36, borderRadius: 18, justifyContent: 'center' },
-  todayText: { color: brand.primary, fontSize: 13.5, fontWeight: '800' },
+  todayText: { color: brand.primary, fontSize: 13.5, fontFamily: F.heavy },
   arrow: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   monthStrip: { flexDirection: 'row', borderRadius: radius.lg, padding: 16, marginTop: 14 },
   monthCell: { flex: 1 },
-  monthLabel: { fontSize: 12, fontWeight: '700' },
-  monthValue: { fontSize: 19, fontWeight: '900', marginTop: 3, letterSpacing: -0.4 },
+  monthLabel: { fontSize: 12, fontFamily: F.bold },
+  monthValue: { fontSize: 19, fontFamily: F.heavy, marginTop: 3, letterSpacing: -0.4 },
   monthDivider: { width: 1, marginHorizontal: 14 },
   dayHead: { marginTop: 22, marginBottom: 12, gap: 8 },
-  dayTitle: { fontSize: 18, fontWeight: '900', letterSpacing: -0.3 },
+  dayTitle: { fontSize: 18, fontFamily: F.heavy, letterSpacing: -0.3 },
   dayChips: { flexDirection: 'row', gap: 8 },
   dayChip: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 20 },
-  dayChipText: { fontSize: 12.5, fontWeight: '800' },
+  dayChipText: { fontSize: 12.5, fontFamily: F.heavy },
 });

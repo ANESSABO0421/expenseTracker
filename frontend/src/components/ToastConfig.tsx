@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -51,6 +52,6 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   icon: { width: 36, height: 36, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  title: { fontSize: 14.5, fontWeight: '800' },
-  body: { fontSize: 13, fontWeight: '500', marginTop: 1, lineHeight: 18 },
+  title: { fontSize: 14.5, fontFamily: F.heavy },
+  body: { fontSize: 13, fontFamily: F.medium, marginTop: 1, lineHeight: 18 },
 });

@@ -25,7 +25,7 @@ function TabNavigator() {
   return (
     <Tab.Navigator
       tabBar={(props) => <TabBar {...props} />}
-      screenOptions={{ headerShown: false, animation: 'shift' }}
+      screenOptions={{ headerShown: false, animation: 'shift', transitionSpec: { animation: 'spring', config: { damping: 22, stiffness: 220 } } }}
     >
       <Tab.Screen name="Home" component={DashboardScreen} />
       <Tab.Screen name="Calendar" component={CalendarScreen} />
@@ -47,29 +47,29 @@ export default function AppNavigator() {
 
   return (
     <NavigationContainer theme={navTheme}>
-      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg } }}>
+      <Stack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: c.bg }, animation: 'fade_from_bottom', animationDuration: 320 }}>
         {user ? (
           <>
             <Stack.Screen name="MainTabs" component={TabNavigator} />
             <Stack.Screen
               name="AddTransaction"
               component={AddTransactionScreen}
-              options={{ presentation: 'modal' }}
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
             />
             <Stack.Screen
               name="TransactionDetails"
               component={TransactionDetailsScreen}
-              options={{ presentation: 'modal' }}
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
             />
             <Stack.Screen
               name="ChatAssistant"
               component={ChatAssistantScreen}
-              options={{ presentation: 'modal' }}
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
             />
             <Stack.Screen
               name="GoalCreation"
               component={GoalCreationScreen}
-              options={{ presentation: 'modal' }}
+              options={{ presentation: 'modal', animation: 'slide_from_bottom' }}
             />
             <Stack.Screen
               name="GoalDetail"

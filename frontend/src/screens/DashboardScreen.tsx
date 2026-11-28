@@ -1,15 +1,19 @@
+import { F } from '../theme/fonts';
+import Button3D from '../components/ui/Button3D';
 import React, { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
 import {
   View, Text, ScrollView, Image, StyleSheet, Dimensions, RefreshControl, FlatList,
 } from 'react-native';
-import Animated, { FadeInDown, SlideInDown, SlideOutUp } from 'react-native-reanimated';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { LineChart, BarChart, PieChart } from 'react-native-gifted-charts';
 import { Ionicons } from '@expo/vector-icons';
 import { useStore } from '../store/useStore';
 import GoalHomeCard from '../components/GoalHomeCard';
+import Card3D from '../components/Card3D';
+import SavingsGauge from '../components/SavingsGauge';
 import { formatCurrency } from '../utils/formatCurrency';
 import { useTheme, brand, shadow, greeting } from '../theme';
 import { categoryMeta, groupByDay } from '../theme/categories';
@@ -21,7 +25,6 @@ import {
 const { width } = Dimensions.get('window');
 const BANNER_W = width - 40;
 const CHART_W = width - 128;
-const SEARCH_HINTS = ['Food', 'Salary', 'Shopping', 'Transport', 'Bills', 'Travel'];
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -31,6 +34,17 @@ const compact = (n: number) => {
   if (a >= 1e3) return `${(n / 1e3).toFixed(a >= 1e4 ? 0 : 1)}k`;
   return `${Math.round(n)}`;
 };
+
+
+// Give bar data a lit top face and a shaded side so gifted-charts draws real 3D columns.
+const shade = (hex: string, amt: number) => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v + amt * 255)));
+  return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join('');
+};
+const to3D = (bars: any[]) => bars.map(b => b.frontColor
+  ? { ...b, topColor: shade(b.frontColor, 0.22), sideColor: shade(b.frontColor, -0.25), showGradient: true, gradientColor: shade(b.frontColor, 0.12) }
+  : b);
 
 export default function DashboardScreen({ navigation }: any) {
   const { user, transactions, fetchTransactions, isLoading, currency, exchangeRates, enableConversion, goals, fetchGoals, fetchExchangeRates } = useStore();
@@ -47,7 +61,6 @@ export default function DashboardScreen({ navigation }: any) {
   const [hideBalance, setHideBalance] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [bannerIndex, setBannerIndex] = useState(0);
-  const [hintIndex, setHintIndex] = useState(0);
 
   const load = useCallback(async () => {
     if (!user?._id) return;
@@ -56,12 +69,6 @@ export default function DashboardScreen({ navigation }: any) {
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (enableConversion) fetchExchangeRates(); }, [enableConversion]);
-
-  // Rotating search hint, the way delivery apps tease what you can search for.
-  useEffect(() => {
-    const id = setInterval(() => setHintIndex(i => (i + 1) % SEARCH_HINTS.length), 2600);
-    return () => clearInterval(id);
-  }, []);
 
   const onRefresh = async () => {
     setRefreshing(true);
@@ -148,59 +155,56 @@ export default function DashboardScreen({ navigation }: any) {
 
   // ── Insight banners (the "offers" carousel) ──────────────────────────────
   const banners = useMemo(() => {
-    const list: { key: string; icon: IconName; eyebrow: string; title: string; body: string; colors: [string, string]; onPress?: () => void }[] = [];
+    const list: { key: string; icon: IconName; title: string; body: string; onPress?: () => void }[] = [];
     if (transactions.length === 0) {
       list.push({
-        key: 'start', icon: 'rocket', eyebrow: 'GET STARTED', title: 'Log your first expense',
-        body: 'Type it, say it, or snap a receipt — we do the rest.', colors: ['#FF7A2F', '#FF3D6E'],
+        key: 'start', icon: 'rocket', title: 'Log your first expense',
+        body: 'Type it, say it, or snap a receipt — we do the rest.',
         onPress: () => navigation.navigate('AddTransaction'),
       });
     } else {
       const diff = stats.lastMonthExpense > 0 ? ((stats.monthExpense - stats.lastMonthExpense) / stats.lastMonthExpense) * 100 : null;
       list.push({
-        key: 'month', icon: diff !== null && diff > 0 ? 'trending-up' : 'trending-down', eyebrow: 'THIS MONTH',
+        key: 'month', icon: diff !== null && diff > 0 ? 'trending-up' : 'trending-down',
         title: `${fmt(stats.monthExpense)} spent`,
         body: diff === null
           ? 'Keep logging to unlock month-over-month trends.'
-          : diff > 0 ? `That's ${Math.round(diff)}% more than last month. Worth a look.` : `${Math.round(Math.abs(diff))}% less than last month. Nicely done!`,
-        colors: diff !== null && diff > 0 ? ['#FF7A2F', '#F04438'] : ['#12B76A', '#0E9384'],
+          : diff > 0 ? `That's ${Math.round(diff)}% more than last month. Worth a look.` : `${Math.round(Math.abs(diff))}% less than last month. Nicely done.`,
         onPress: () => navigation.navigate('Analytics'),
       });
       if (stats.topCategories[0]) {
         const [cat, val] = stats.topCategories[0];
         list.push({
-          key: 'top', icon: categoryMeta(cat).icon, eyebrow: 'TOP CATEGORY',
+          key: 'top', icon: categoryMeta(cat).icon,
           title: `${cat} leads the way`,
-          body: `${fmt(val)} · ${Math.round((val / (stats.catTotal || 1)) * 100)}% of ${stats.catsAreThisMonth ? 'this month\'s' : 'all'} spending.`,
-          colors: ['#7A5AF8', '#4E5BA6'],
+          body: `${fmt(val)}, ${Math.round((val / (stats.catTotal || 1)) * 100)}% of ${stats.catsAreThisMonth ? 'this month\'s' : 'all'} spending.`,
           onPress: () => navigation.navigate('Transactions', { category: cat }),
         });
       }
       if (stats.monthIncome > 0) {
         const rate = Math.round(((stats.monthIncome - stats.monthExpense) / stats.monthIncome) * 100);
         list.push({
-          key: 'save', icon: 'wallet', eyebrow: 'SAVINGS RATE',
+          key: 'save', icon: 'wallet',
           title: rate >= 0 ? `You're saving ${rate}%` : 'Spending > income',
-          body: rate >= 20 ? 'Above the 20% rule of thumb. Keep it up!' : 'Try trimming your top category to push this higher.',
-          colors: ['#06AED4', '#2E90FA'],
+          body: rate >= 20 ? 'Above the 20% rule of thumb. Keep it up.' : 'Try trimming your top category to push this higher.',
           onPress: () => navigation.navigate('Analytics'),
         });
       }
     }
     list.push({
-      key: 'ai', icon: 'sparkles', eyebrow: 'SPENDOVA AI', title: 'Ask anything',
-      body: '"Where did most of my money go this week?"', colors: ['#1B1D29', '#3B3F5C'],
+      key: 'ai', icon: 'sparkles', title: 'Ask anything',
+      body: '"Where did most of my money go this week?"',
       onPress: () => navigation.navigate('ChatAssistant'),
     });
     return list;
   }, [transactions.length, stats, fmt, navigation]);
 
-  const quickActions: { key: string; label: string; icon: IconName; color: string; onPress: () => void }[] = [
-    { key: 'exp', label: 'Expense', icon: 'arrow-up', color: brand.expense, onPress: () => navigation.navigate('AddTransaction', { type: 'expense' }) },
-    { key: 'inc', label: 'Income', icon: 'arrow-down', color: brand.income, onPress: () => navigation.navigate('AddTransaction', { type: 'income' }) },
-    { key: 'scan', label: 'Scan', icon: 'scan', color: '#2E90FA', onPress: () => navigation.navigate('AddTransaction', { type: 'expense', action: 'scan' }) },
-    { key: 'voice', label: 'Voice', icon: 'mic', color: '#7A5AF8', onPress: () => navigation.navigate('AddTransaction', { action: 'voice' }) },
-    { key: 'goal', label: 'Goal', icon: 'flag', color: brand.gold, onPress: () => navigation.navigate('GoalCreation') },
+  const quickActions: { key: string; label: string; icon: IconName; onPress: () => void }[] = [
+    { key: 'exp', label: 'Expense', icon: 'arrow-up-outline', onPress: () => navigation.navigate('AddTransaction', { type: 'expense' }) },
+    { key: 'inc', label: 'Income', icon: 'arrow-down-outline', onPress: () => navigation.navigate('AddTransaction', { type: 'income' }) },
+    { key: 'scan', label: 'Scan', icon: 'scan-outline', onPress: () => navigation.navigate('AddTransaction', { type: 'expense', action: 'scan' }) },
+    { key: 'voice', label: 'Voice', icon: 'mic-outline', onPress: () => navigation.navigate('AddTransaction', { action: 'voice' }) },
+    { key: 'goal', label: 'Goal', icon: 'flag-outline', onPress: () => navigation.navigate('GoalCreation') },
   ];
 
   const recentSections = useMemo(() => groupByDay(transactions.slice(0, 8)), [transactions]);
@@ -219,7 +223,7 @@ export default function DashboardScreen({ navigation }: any) {
         {/* 0 · Header */}
         <View style={styles.header}>
           <PressableScale onPress={() => navigation.navigate('Profile')} style={styles.profileBtn}>
-            <LinearGradient colors={[brand.primary, brand.hot]} style={styles.avatarRing}>
+            <View style={[styles.avatarRing, { backgroundColor: c.border }]}>
               {user?.avatar ? (
                 <Image source={{ uri: user.avatar }} style={[styles.avatar, { borderColor: c.bg }]} />
               ) : (
@@ -227,9 +231,9 @@ export default function DashboardScreen({ navigation }: any) {
                   <Text style={[styles.avatarInitial, { color: brand.primary }]}>{firstName[0]?.toUpperCase()}</Text>
                 </View>
               )}
-            </LinearGradient>
+            </View>
             <View style={{ flexShrink: 1 }}>
-              <Text style={[styles.greet, { color: c.textSecondary }]}>{greeting()} 👋</Text>
+              <Text style={[styles.greet, { color: c.textSecondary }]}>{greeting()}</Text>
               <View style={styles.nameRow}>
                 <Text style={[styles.name, { color: c.text }]} numberOfLines={1}>{firstName}</Text>
                 <Ionicons name="chevron-down" size={16} color={c.text} />
@@ -237,8 +241,8 @@ export default function DashboardScreen({ navigation }: any) {
             </View>
           </PressableScale>
           <View style={styles.headerRight}>
-            <IconButton icon="sparkles" color={brand.primary} onPress={() => navigation.navigate('ChatAssistant')} badge />
-            <IconButton icon={isDark ? 'sunny' : 'moon'} color={isDark ? '#FDB022' : c.text} onPress={toggle} />
+            <IconButton icon="sparkles-outline" color={brand.primary} onPress={() => navigation.navigate('ChatAssistant')} badge />
+            <IconButton icon={isDark ? 'sunny-outline' : 'moon-outline'} onPress={toggle} />
           </View>
         </View>
 
@@ -247,81 +251,51 @@ export default function DashboardScreen({ navigation }: any) {
           <PressableScale
             scaleTo={0.985}
             onPress={() => navigation.navigate('Transactions', { focusSearch: true })}
-            style={[styles.search, { backgroundColor: c.surface, borderColor: c.border }, shadow(c, 1)]}
+            style={[styles.search, { backgroundColor: c.surface, borderColor: c.border }]}
           >
-            <Ionicons name="search" size={19} color={brand.primary} />
-            <Text style={[styles.searchText, { color: c.textTertiary }]}>Search for </Text>
-            <View style={styles.hintClip}>
-              <Animated.Text
-                key={hintIndex}
-                entering={SlideInDown.duration(300)}
-                exiting={SlideOutUp.duration(300)}
-                style={[styles.searchText, { color: c.textTertiary }]}
-              >
-                '{SEARCH_HINTS[hintIndex]}'
-              </Animated.Text>
-            </View>
-            <View style={{ flex: 1 }} />
-            <View style={[styles.searchDivider, { backgroundColor: c.border }]} />
-            <Ionicons name="options-outline" size={19} color={c.textSecondary} />
+            <Ionicons name="search" size={18} color={c.textSecondary} />
+            <Text style={[styles.searchText, { color: c.textTertiary }]}>Search transactions</Text>
           </PressableScale>
         </View>
 
-        {/* Balance hero */}
-        <Animated.View entering={FadeInDown.duration(500)} style={styles.px}>
-          <LinearGradient colors={c.heroGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
-            <View style={[styles.blob, { width: 180, height: 180, top: -70, right: -50 }]} />
-            <View style={[styles.blob, { width: 110, height: 110, bottom: -40, left: -30 }]} />
+        {/* Balance card */}
+        <Card3D
+          label="Total balance"
+          amount={money(stats.balance)}
+          footnote={`${money(stats.monthExpense)} spent in ${new Date().toLocaleDateString('en-US', { month: 'long' })}`}
+          name={(user?.name || 'Spendova').toUpperCase()}
+          hidden={hideBalance}
+          onToggleHidden={() => setHideBalance(h => !h)}
+        />
 
-            <View style={styles.heroTop}>
-              <Text style={styles.heroLabel}>Total balance</Text>
-              <PressableScale onPress={() => setHideBalance(h => !h)} hitSlop={10} style={styles.eyeBtn}>
-                <Ionicons name={hideBalance ? 'eye-off' : 'eye'} size={15} color="#FFF" />
-              </PressableScale>
+        <View style={styles.flowRow}>
+          {[{ k: 'in', label: 'Money in', v: stats.income, icon: 'arrow-down' as IconName, col: brand.income },
+            { k: 'out', label: 'Money out', v: stats.expense, icon: 'arrow-up' as IconName, col: brand.expense }].map(s => (
+            <View key={s.k} style={[styles.flow, { backgroundColor: c.surface }]}>
+              <View style={[styles.flowIcon, { backgroundColor: s.col + '1A' }]}><Ionicons name={s.icon} size={16} color={s.col} /></View>
+              <View style={{ flexShrink: 1 }}>
+                <Text style={[styles.flowLabel, { color: c.textSecondary }]}>{s.label}</Text>
+                <Text style={[styles.flowValue, { color: c.text }]} numberOfLines={1} adjustsFontSizeToFit>{money(s.v)}</Text>
+              </View>
             </View>
-            <Text style={styles.heroAmount} numberOfLines={1} adjustsFontSizeToFit>{money(stats.balance)}</Text>
-            <View style={styles.heroPill}>
-              <Ionicons name="calendar-clear" size={12} color="#FFF" />
-              <Text style={styles.heroPillText}>
-                {new Date().toLocaleDateString('en-US', { month: 'long' })} · {money(stats.monthExpense)} spent
-              </Text>
-            </View>
-
-            <View style={styles.heroStats}>
-              {[
-                { label: 'Income', value: stats.income, icon: 'arrow-down' as IconName },
-                { label: 'Expenses', value: stats.expense, icon: 'arrow-up' as IconName },
-              ].map((s, i) => (
-                <React.Fragment key={s.label}>
-                  {i === 1 && <View style={styles.heroDivider} />}
-                  <View style={styles.heroStat}>
-                    <View style={styles.heroStatIcon}>
-                      <Ionicons name={s.icon} size={14} color="#FFF" />
-                    </View>
-                    <View style={{ flexShrink: 1 }}>
-                      <Text style={styles.heroStatLabel}>{s.label}</Text>
-                      <Text style={styles.heroStatValue} numberOfLines={1} adjustsFontSizeToFit>{money(s.value)}</Text>
-                    </View>
-                  </View>
-                </React.Fragment>
-              ))}
-            </View>
-          </LinearGradient>
-        </Animated.View>
+          ))}
+        </View>
 
         {/* Quick actions */}
-        <Animated.View entering={FadeInDown.delay(80).duration(500)} style={styles.quickRow}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.actions}>
           {quickActions.map(a => (
-            <PressableScale key={a.key} onPress={a.onPress} scaleTo={0.9} style={styles.quick}>
-              <View style={[styles.quickIcon, { backgroundColor: c.surface }, shadow(c, 1)]}>
-                <View style={[styles.quickInner, { backgroundColor: a.color + '1A' }]}>
-                  <Ionicons name={a.icon} size={21} color={a.color} />
-                </View>
-              </View>
-              <Text style={[styles.quickLabel, { color: c.text }]}>{a.label}</Text>
-            </PressableScale>
+            <View key={a.key} style={styles.action}>
+              <Button3D onPress={a.onPress} tone={a.key === 'expense' ? 'violet' : isDark ? 'dark' : 'light'} shape={{ width: 64, height: 64, borderRadius: 32 }} accessibilityRole="button" accessibilityLabel={a.label}>
+                <Ionicons name={a.icon} size={24} color={a.key === 'expense' ? '#FFF' : isDark ? '#FFF' : brand.primaryDeep} />
+              </Button3D>
+              <Text style={[styles.actionLabel, { color: c.text }]}>{a.label}</Text>
+            </View>
           ))}
-        </Animated.View>
+        </ScrollView>
+
+        {stats.income > 0 && !hideBalance && (
+          <SavingsGauge percent={Math.round((stats.balance / stats.income) * 100)} />
+        )}
 
         {/* Insight carousel */}
         <Animated.View entering={FadeInDown.delay(140).duration(500)}>
@@ -337,17 +311,15 @@ export default function DashboardScreen({ navigation }: any) {
             scrollEventThrottle={32}
             renderItem={({ item }) => (
               <PressableScale onPress={item.onPress} scaleTo={0.98} style={{ width: BANNER_W }}>
-                <LinearGradient colors={item.colors} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.banner}>
-                  <View style={[styles.blob, { width: 140, height: 140, top: -50, right: -30 }]} />
+                <View style={[styles.banner, { backgroundColor: c.surface, borderColor: c.border }]}>
+                  <View style={[styles.bannerIcon, { backgroundColor: c.primarySoft }]}>
+                    <Ionicons name={item.icon} size={20} color={brand.primary} />
+                  </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.bannerEyebrow}>{item.eyebrow}</Text>
-                    <Text style={styles.bannerTitle} numberOfLines={1}>{item.title}</Text>
-                    <Text style={styles.bannerBody} numberOfLines={2}>{item.body}</Text>
+                    <Text style={[styles.bannerTitle, { color: c.text }]} numberOfLines={1}>{item.title}</Text>
+                    <Text style={[styles.bannerBody, { color: c.textSecondary }]} numberOfLines={2}>{item.body}</Text>
                   </View>
-                  <View style={styles.bannerIcon}>
-                    <Ionicons name={item.icon} size={26} color="#FFF" />
-                  </View>
-                </LinearGradient>
+                </View>
               </PressableScale>
             )}
           />
@@ -371,10 +343,10 @@ export default function DashboardScreen({ navigation }: any) {
           ) : (
             <PressableScale onPress={() => navigation.navigate('GoalCreation')} scaleTo={0.98}
               style={[styles.goalEmpty, { backgroundColor: c.surface, borderColor: c.border }]}>
-              <View style={styles.goalEmptyIcon}><Text style={{ fontSize: 24 }}>🎯</Text></View>
+              <View style={styles.goalEmptyIcon}><Ionicons name="flag-outline" size={22} color={brand.primary} /></View>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.goalEmptyTitle, { color: c.text }]}>Start a savings goal</Text>
-                <Text style={[styles.goalEmptySub, { color: c.textSecondary }]}>A trip, a MacBook, a home — give your money a destination.</Text>
+                <Text style={[styles.goalEmptySub, { color: c.textSecondary }]}>Set a target for a trip, a laptop or a home.</Text>
               </View>
               <View style={[styles.goalEmptyCta, { backgroundColor: brand.primary }]}>
                 <Ionicons name="add" size={18} color="#FFF" />
@@ -393,7 +365,7 @@ export default function DashboardScreen({ navigation }: any) {
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 14 }}>
               {stats.topCategories.slice(0, 8).map(([cat, val]) => (
                 <PressableScale key={cat} onPress={() => navigation.navigate('Transactions', { category: cat })} scaleTo={0.92} style={styles.catBubble}>
-                  <View style={[styles.catCircle, { backgroundColor: c.surface }, shadow(c, 1)]}>
+                  <View style={[styles.catCircle, { backgroundColor: c.surface }]}>
                     <CategoryIcon category={cat} size={50} rounded={25} />
                   </View>
                   <Text style={[styles.catName, { color: c.text }]} numberOfLines={1}>{cat}</Text>
@@ -411,16 +383,16 @@ export default function DashboardScreen({ navigation }: any) {
               <View>
                 <Text style={[styles.chartTitle, { color: c.text }]}>Last 7 days</Text>
                 <Text style={[styles.chartSub, { color: c.textSecondary }]}>
-                  <Text style={{ color: brand.income, fontWeight: '800' }}>+{short(chart.weekIncome)}</Text>
+                  <Text style={{ color: brand.income, fontFamily: F.heavy }}>+{short(chart.weekIncome)}</Text>
                   {'  ·  '}
-                  <Text style={{ color: brand.primary, fontWeight: '800' }}>−{short(chart.weekExpense)}</Text>
+                  <Text style={{ color: brand.primary, fontFamily: F.heavy }}>−{short(chart.weekExpense)}</Text>
                 </Text>
               </View>
               <Segmented
                 value={chartType}
                 onChange={setChartType}
                 options={[{ key: 'bar', label: 'Bar' }, { key: 'line', label: 'Line' }, { key: 'donut', label: 'Split' }]}
-                style={{ width: 168 }}
+                style={{ width: 196 }}
               />
             </View>
 
@@ -435,20 +407,21 @@ export default function DashboardScreen({ navigation }: any) {
               {chartType === 'bar' ? (
                 <BarChart
                   key={`bar-${isDark}`}
-                  data={chart.bars}
+                  data={to3D(chart.bars)}
+                  isThreeD
+                  side="right"
+                  sideWidth={8}
                   width={CHART_W}
                   height={150}
                   barWidth={chart.barWidth}
                   initialSpacing={6}
                   noOfSections={3}
-                  barBorderTopLeftRadius={5}
-                  barBorderTopRightRadius={5}
-                  yAxisThickness={0}
+                                                      yAxisThickness={0}
                   xAxisThickness={0}
                   rulesType="dashed"
                   rulesColor={c.divider}
                   yAxisTextStyle={{ color: c.textTertiary, fontSize: 10 }}
-                  xAxisLabelTextStyle={{ color: c.textSecondary, fontSize: 11, fontWeight: '600' }}
+                  xAxisLabelTextStyle={{ color: c.textSecondary, fontSize: 11, fontFamily: F.semibold }}
                   formatYLabel={(v: string) => short(Number(v))}
                   isAnimated
                   animationDuration={600}
@@ -462,7 +435,7 @@ export default function DashboardScreen({ navigation }: any) {
                   height={150}
                   spacing={(CHART_W - 20) / 6}
                   initialSpacing={10}
-                  thickness={3}
+                  thickness={4}
                   color={brand.income}
                   color2={brand.primary}
                   curved
@@ -471,18 +444,20 @@ export default function DashboardScreen({ navigation }: any) {
                   startFillColor2={brand.primary}
                   endFillColor={c.surface}
                   endFillColor2={c.surface}
-                  startOpacity={0.22}
-                  startOpacity2={0.22}
+                  startOpacity={0.45}
+                  startOpacity2={0.45}
                   endOpacity={0}
                   endOpacity2={0}
-                  hideDataPoints
+                  dataPointsColor={brand.income}
+                  dataPointsColor2={brand.primary}
+                  dataPointsRadius={4.5}
                   noOfSections={3}
                   yAxisThickness={0}
                   xAxisThickness={0}
                   rulesType="dashed"
                   rulesColor={c.divider}
                   yAxisTextStyle={{ color: c.textTertiary, fontSize: 10 }}
-                  xAxisLabelTextStyle={{ color: c.textSecondary, fontSize: 11, fontWeight: '600' }}
+                  xAxisLabelTextStyle={{ color: c.textSecondary, fontSize: 11, fontFamily: F.semibold }}
                   formatYLabel={(v: string) => short(Number(v))}
                   isAnimated
                   animationDuration={700}
@@ -491,16 +466,13 @@ export default function DashboardScreen({ navigation }: any) {
                 <View style={styles.donutRow}>
                   <PieChart
                     data={chart.pie}
-                    donut
-                    radius={68}
-                    innerRadius={48}
-                    innerCircleColor={c.surface}
-                    centerLabelComponent={() => (
-                      <View style={{ alignItems: 'center' }}>
-                        <Text style={{ fontSize: 10.5, fontWeight: '700', color: c.textSecondary }}>SPENT</Text>
-                        <Text style={{ fontSize: 15, fontWeight: '900', color: c.text }}>{short(stats.catTotal)}</Text>
-                      </View>
-                    )}
+                    isThreeD
+                    showGradient
+                    shadow
+                    shadowColor={isDark ? '#000' : '#3B0870'}
+                    radius={72}
+                    strokeWidth={1.5}
+                    strokeColor={c.surface}
                   />
                   <View style={{ flex: 1, gap: 9 }}>
                     {chart.pie.map(s => (
@@ -538,7 +510,7 @@ export default function DashboardScreen({ navigation }: any) {
                 recentSections.map((section, si) => (
                   <View key={section.key}>
                     <View style={[styles.dayHead, si > 0 && { borderTopColor: c.divider, borderTopWidth: StyleSheet.hairlineWidth }]}>
-                      <Text style={[styles.dayTitle, { color: c.textSecondary }]}>{section.title.toUpperCase()}</Text>
+                      <Text style={[styles.dayTitle, { color: c.textSecondary }]}>{section.title}</Text>
                     </View>
                     {section.data.map((t, i) => (
                       <TransactionRow
@@ -563,6 +535,15 @@ export default function DashboardScreen({ navigation }: any) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  flowRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 20 },
+  flow: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, borderRadius: 22 },
+  flowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  flowLabel: { fontSize: 12.5, fontFamily: F.regular },
+  flowValue: { fontSize: 17, fontFamily: F.bold, letterSpacing: -0.4 },
+  actions: { paddingHorizontal: 20, gap: 14, paddingTop: 22, paddingBottom: 22 },
+  action: { alignItems: 'center', width: 74, gap: 8 },
+  actionCircle: { width: 66, height: 66, borderRadius: 33, alignItems: 'center', justifyContent: 'center' },
+  actionLabel: { fontSize: 13, fontFamily: F.medium, textAlign: 'center' },
   px: { paddingHorizontal: 20 },
 
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 6, paddingBottom: 10 },
@@ -570,69 +551,64 @@ const styles = StyleSheet.create({
   avatarRing: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5 },
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
-  avatarInitial: { fontSize: 18, fontWeight: '900' },
-  greet: { fontSize: 12.5, fontWeight: '600' },
+  avatarInitial: { fontSize: 18, fontFamily: F.heavy },
+  greet: { fontSize: 12.5, fontFamily: F.semibold },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  name: { fontSize: 21, fontWeight: '900', letterSpacing: -0.5 },
+  name: { fontSize: 20, fontFamily: F.bold, letterSpacing: -0.5 },
   headerRight: { flexDirection: 'row', gap: 10 },
 
   searchWrap: { paddingHorizontal: 20, paddingTop: 6, paddingBottom: 12 },
-  search: { height: 52, borderRadius: 16, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 },
-  searchText: { fontSize: 15, fontWeight: '500' },
+  search: { height: 46, borderRadius: 12, borderWidth: 1, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, gap: 8 },
+  searchText: { fontSize: 15, fontFamily: F.medium },
   hintClip: { height: 22, overflow: 'hidden', justifyContent: 'center', marginLeft: -8 },
   searchDivider: { width: 1, height: 22, marginRight: 4 },
 
-  hero: { borderRadius: 26, padding: 22, overflow: 'hidden' },
-  blob: { position: 'absolute', borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.12)' },
+  hero: { borderRadius: 30, padding: 24 },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  heroLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13.5, fontWeight: '700' },
+  heroLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 13.5, fontFamily: F.bold },
   eyeBtn: { width: 26, height: 26, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  heroAmount: { color: '#FFF', fontSize: 38, fontWeight: '900', letterSpacing: -1.2, marginTop: 6 },
-  heroPill: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.18)', paddingHorizontal: 10, paddingVertical: 5, borderRadius: 20, marginTop: 8 },
-  heroPillText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
-  heroStats: { flexDirection: 'row', backgroundColor: 'rgba(0,0,0,0.14)', borderRadius: 18, padding: 14, marginTop: 20 },
+  heroAmount: { color: '#FFF', fontSize: 42, fontFamily: F.bold, letterSpacing: -1, marginTop: 8, fontVariant: ['tabular-nums'] },
+  heroMonth: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 4 },
+  heroStats: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.25)', paddingTop: 16, marginTop: 20 },
   heroStat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
   heroStatIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
-  heroStatLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 11.5, fontWeight: '600' },
-  heroStatValue: { color: '#FFF', fontSize: 15.5, fontWeight: '800', marginTop: 1 },
+  heroStatLabel: { color: 'rgba(255,255,255,0.75)', fontSize: 11.5, fontFamily: F.semibold },
+  heroStatValue: { color: '#FFF', fontSize: 15.5, fontFamily: F.heavy, marginTop: 1 },
   heroDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.2)', marginHorizontal: 12 },
 
-  quickRow: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 20, marginTop: 22, marginBottom: 22 },
-  quick: { alignItems: 'center', gap: 7, width: (width - 40) / 5 },
-  quickIcon: { width: 58, height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
-  quickInner: { width: 46, height: 46, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
-  quickLabel: { fontSize: 12, fontWeight: '700' },
+  quickRow: { flexDirection: 'row', marginHorizontal: 20, marginTop: 14, marginBottom: 14, paddingVertical: 18, borderRadius: 28, borderWidth: 1 },
+  quick: { flex: 1, alignItems: 'center', gap: 8 },
+  quickLabel: { fontSize: 12, fontFamily: F.medium },
 
-  banner: { borderRadius: 22, padding: 18, minHeight: 112, flexDirection: 'row', alignItems: 'center', gap: 12, overflow: 'hidden' },
-  bannerEyebrow: { color: 'rgba(255,255,255,0.8)', fontSize: 10.5, fontWeight: '900', letterSpacing: 1.2 },
-  bannerTitle: { color: '#FFF', fontSize: 19, fontWeight: '900', letterSpacing: -0.4, marginTop: 4 },
-  bannerBody: { color: 'rgba(255,255,255,0.88)', fontSize: 13, fontWeight: '500', lineHeight: 18, marginTop: 4 },
-  bannerIcon: { width: 54, height: 54, borderRadius: 18, backgroundColor: 'rgba(255,255,255,0.2)', alignItems: 'center', justifyContent: 'center' },
+  banner: { borderRadius: 26, borderWidth: 1, padding: 16, minHeight: 92, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  bannerTitle: { fontSize: 15.5, fontFamily: F.semibold },
+  bannerBody: { fontSize: 13, lineHeight: 18, marginTop: 3 },
+  bannerIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, marginTop: 12 },
   dot: { height: 6, borderRadius: 3 },
 
-  goalEmpty: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, borderWidth: 1, borderStyle: 'dashed', padding: 16 },
-  goalEmptyIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(212,178,106,0.16)', alignItems: 'center', justifyContent: 'center' },
-  goalEmptyTitle: { fontSize: 15.5, fontWeight: '800' },
+  goalEmpty: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: 20, borderWidth: 1, padding: 16 },
+  goalEmptyIcon: { width: 48, height: 48, borderRadius: 16, backgroundColor: 'rgba(116,104,240,0.14)', alignItems: 'center', justifyContent: 'center' },
+  goalEmptyTitle: { fontSize: 15.5, fontFamily: F.heavy },
   goalEmptySub: { fontSize: 12.5, marginTop: 3, lineHeight: 17 },
   goalEmptyCta: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 
   catBubble: { alignItems: 'center', width: 76 },
   catCircle: { width: 68, height: 68, borderRadius: 34, alignItems: 'center', justifyContent: 'center' },
-  catName: { fontSize: 12.5, fontWeight: '700', marginTop: 8 },
-  catAmt: { fontSize: 11.5, fontWeight: '600', marginTop: 1 },
+  catName: { fontSize: 12.5, fontFamily: F.bold, marginTop: 8 },
+  catAmt: { fontSize: 11.5, fontFamily: F.semibold, marginTop: 1 },
 
   chartHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  chartTitle: { fontSize: 17, fontWeight: '900', letterSpacing: -0.3 },
+  chartTitle: { fontSize: 17, fontFamily: F.heavy, letterSpacing: -0.3 },
   chartSub: { fontSize: 12.5, marginTop: 3 },
   legendRow: { flexDirection: 'row', gap: 16, marginBottom: 10 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 12, fontWeight: '600' },
+  legendText: { fontSize: 12, fontFamily: F.semibold },
   donutRow: { flexDirection: 'row', alignItems: 'center', gap: 20, paddingLeft: 8, paddingVertical: 6 },
-  donutLabel: { flex: 1, fontSize: 13, fontWeight: '600' },
-  donutPct: { fontSize: 12.5, fontWeight: '800' },
+  donutLabel: { flex: 1, fontSize: 13, fontFamily: F.semibold },
+  donutPct: { fontSize: 12.5, fontFamily: F.heavy },
 
   dayHead: { paddingHorizontal: 16, paddingTop: 14, paddingBottom: 2 },
-  dayTitle: { fontSize: 11, fontWeight: '800', letterSpacing: 1 },
+  dayTitle: { fontSize: 12.5, fontFamily: F.semibold },
 });

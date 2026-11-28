@@ -1,3 +1,4 @@
+import { F } from '../theme/fonts';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useScrollToTop } from '@react-navigation/native';
 import { View, Text, ScrollView, StyleSheet, Dimensions } from 'react-native';
@@ -30,6 +31,17 @@ const compact = (n: number) => {
 const INSIGHT_COLORS: Record<string, string> = {
   red: brand.expense, green: brand.income, blue: '#2E90FA', orange: brand.primary, purple: brand.violet,
 };
+
+
+// Give bar data a lit top face and a shaded side so gifted-charts draws real 3D columns.
+const shade = (hex: string, amt: number) => {
+  const n = parseInt(hex.replace('#', '').slice(0, 6), 16);
+  const f = (v: number) => Math.max(0, Math.min(255, Math.round(v + amt * 255)));
+  return '#' + [f(n >> 16), f((n >> 8) & 255), f(n & 255)].map(v => v.toString(16).padStart(2, '0')).join('');
+};
+const to3D = (bars: any[]) => bars.map(b => b.frontColor
+  ? { ...b, topColor: shade(b.frontColor, 0.22), sideColor: shade(b.frontColor, -0.25), showGradient: true, gradientColor: shade(b.frontColor, 0.12) }
+  : b);
 
 export default function AnalyticsScreen({ navigation }: any) {
   const { transactions, insights, isGeneratingInsights, generateInsights, currency, baseCurrency, exchangeRates, enableConversion } = useStore();
@@ -146,7 +158,7 @@ export default function AnalyticsScreen({ navigation }: any) {
         {/* KPI tiles */}
         <View style={styles.tiles}>
           {tiles.map((t, i) => (
-            <Animated.View key={t.label} entering={FadeInDown.delay(i * 60).duration(400)} style={[styles.tile, { backgroundColor: c.surface }, shadow(c, 1)]}>
+            <Animated.View key={t.label} entering={FadeInDown.delay(i * 60).duration(400)} style={[styles.tile, { backgroundColor: c.surface }]}>
               <View style={[styles.tileIcon, { backgroundColor: t.color + '1A' }]}>
                 <Ionicons name={t.icon} size={16} color={t.color} />
               </View>
@@ -187,8 +199,8 @@ export default function AnalyticsScreen({ navigation }: any) {
                         strokeColor={c.surface}
                         centerLabelComponent={() => (
                           <View style={{ alignItems: 'center' }}>
-                            <Text style={{ fontSize: 11, fontWeight: '800', color: c.textSecondary, letterSpacing: 0.8 }}>TOTAL SPENT</Text>
-                            <Text style={{ fontSize: 20, fontWeight: '900', color: c.text, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
+                            <Text style={{ fontSize: 11, fontFamily: F.heavy, color: c.textSecondary, letterSpacing: 0.8 }}>TOTAL SPENT</Text>
+                            <Text style={{ fontSize: 20, fontFamily: F.heavy, color: c.text, marginTop: 2 }} numberOfLines={1} adjustsFontSizeToFit>
                               {fmt(kpis.expense)}
                             </Text>
                           </View>
@@ -239,20 +251,21 @@ export default function AnalyticsScreen({ navigation }: any) {
                 <View style={{ marginLeft: -8 }}>
                   <BarChart
                     key={`trend-${isDark}`}
-                    data={monthly.bars}
+                    data={to3D(monthly.bars)}
+                  isThreeD
+                  side="right"
+                  sideWidth={8}
                     width={CHART_W}
                     height={160}
                     barWidth={monthly.barWidth}
                     initialSpacing={6}
                     noOfSections={3}
-                    barBorderTopLeftRadius={5}
-                    barBorderTopRightRadius={5}
-                    yAxisThickness={0}
+                                                            yAxisThickness={0}
                     xAxisThickness={0}
                     rulesType="dashed"
                     rulesColor={c.divider}
                     yAxisTextStyle={{ color: c.textTertiary, fontSize: 10 }}
-                    xAxisLabelTextStyle={{ color: c.textSecondary, fontSize: 11, fontWeight: '600' }}
+                    xAxisLabelTextStyle={{ color: c.textSecondary, fontSize: 11, fontFamily: F.semibold }}
                     formatYLabel={(v: string) => compact(Number(v) * fx)}
                     isAnimated
                     animationDuration={600}
@@ -274,7 +287,7 @@ export default function AnalyticsScreen({ navigation }: any) {
         <View style={[styles.px, { gap: 12 }]}>
           {isGeneratingInsights ? (
             [0, 1, 2].map(i => (
-              <View key={i} style={[styles.insight, { backgroundColor: c.surface }, shadow(c, 1)]}>
+              <View key={i} style={[styles.insight, { backgroundColor: c.surface }]}>
                 <Skeleton width={44} height={44} radius={14} />
                 <View style={{ flex: 1, gap: 8 }}>
                   <Skeleton width="60%" height={13} />
@@ -298,7 +311,7 @@ export default function AnalyticsScreen({ navigation }: any) {
             insights.map((insight, i) => {
               const color = INSIGHT_COLORS[insight.color] || '#2E90FA';
               return (
-                <Animated.View key={i} entering={FadeInDown.delay(i * 70).duration(400)} style={[styles.insight, { backgroundColor: c.surface }, shadow(c, 1)]}>
+                <Animated.View key={i} entering={FadeInDown.delay(i * 70).duration(400)} style={[styles.insight, { backgroundColor: c.surface }]}>
                   <View style={[styles.insightAccent, { backgroundColor: color }]} />
                   <View style={[styles.insightIcon, { backgroundColor: color + '1A' }]}>
                     <Ionicons name={(insight.icon as IconName) || 'analytics'} size={22} color={color} />
@@ -323,29 +336,29 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingHorizontal: 20, marginTop: 16, marginBottom: 18 },
   tile: { width: (width - 52) / 2, borderRadius: radius.lg, padding: 16 },
   tileIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
-  tileLabel: { fontSize: 12.5, fontWeight: '700' },
-  tileValue: { fontSize: 21, fontWeight: '900', letterSpacing: -0.5, marginTop: 3 },
-  tileHint: { fontSize: 11.5, fontWeight: '600', marginTop: 3 },
+  tileLabel: { fontSize: 12.5, fontFamily: F.bold },
+  tileValue: { fontSize: 21, fontFamily: F.heavy, letterSpacing: -0.5, marginTop: 3 },
+  tileHint: { fontSize: 11.5, fontFamily: F.semibold, marginTop: 3 },
 
   catRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   catTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  catName: { fontSize: 14.5, fontWeight: '800', flex: 1, marginRight: 8 },
-  catAmt: { fontSize: 14, fontWeight: '800' },
+  catName: { fontSize: 14.5, fontFamily: F.heavy, flex: 1, marginRight: 8 },
+  catAmt: { fontSize: 14, fontFamily: F.heavy },
   catBottom: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 7 },
   catTrack: { flex: 1, height: 6, borderRadius: 3, overflow: 'hidden' },
-  catPct: { fontSize: 11.5, fontWeight: '700', minWidth: 58, textAlign: 'right' },
+  catPct: { fontSize: 11.5, fontFamily: F.bold, minWidth: 58, textAlign: 'right' },
 
   legendRow: { flexDirection: 'row', gap: 16, marginBottom: 12 },
   legendItem: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   legendDot: { width: 8, height: 8, borderRadius: 4 },
-  legendText: { fontSize: 12, fontWeight: '600' },
+  legendText: { fontSize: 12, fontFamily: F.semibold },
 
   insight: { flexDirection: 'row', alignItems: 'flex-start', gap: 14, borderRadius: radius.lg, padding: 16, paddingLeft: 20, overflow: 'hidden' },
   insightAccent: { position: 'absolute', left: 0, top: 0, bottom: 0, width: 4 },
   insightIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
-  insightTitle: { fontSize: 15.5, fontWeight: '800', marginBottom: 4, letterSpacing: -0.2 },
+  insightTitle: { fontSize: 15.5, fontFamily: F.heavy, marginBottom: 4, letterSpacing: -0.2 },
   insightMsg: { fontSize: 13.5, lineHeight: 20 },
   aiCta: { flexDirection: 'row', alignItems: 'center', gap: 14, borderRadius: radius.lg, padding: 18 },
-  aiCtaTitle: { color: '#FFF', fontSize: 16, fontWeight: '900' },
+  aiCtaTitle: { color: '#FFF', fontSize: 16, fontFamily: F.heavy },
   aiCtaBody: { color: 'rgba(255,255,255,0.8)', fontSize: 13, marginTop: 2 },
 });

@@ -1,10 +1,14 @@
+import { F } from '../theme/fonts';
+import Button3D from '../components/ui/Button3D';
 import React, { useEffect, useState } from 'react';
 import {
   View, Text, TextInput, ScrollView, KeyboardAvoidingView, Platform, ActivityIndicator, StyleSheet, Alert, Dimensions,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LinearGradient } from 'expo-linear-gradient';
+import { StatusBar } from 'expo-status-bar';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring, withRepeat, withTiming } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, FadeOut, useAnimatedStyle, useSharedValue, withSpring, withRepeat, withTiming } from 'react-native-reanimated';
 import Toast from 'react-native-toast-message';
 import * as ImagePicker from 'expo-image-picker';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
@@ -19,16 +23,17 @@ import { PressableScale, IconButton, PrimaryButton } from '../components/ui';
 const { width } = Dimensions.get('window');
 const TOGGLE_W = width - 40;
 const TILE_W = (width - 40 - 30) / 4;
-const QUICK_AMOUNTS = [10, 50, 100, 500];
+const PAD_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', 'del'];
 
 export default function AddTransactionScreen({ navigation, route }: any) {
   const { user, addTransaction, isLoading, currency, enableConversion, exchangeRates } = useStore();
-  const { c } = useTheme();
+  const { c, isDark } = useTheme();
   const insets = useSafeAreaInsets();
   const initialAction = route?.params?.action as 'scan' | 'voice' | undefined;
 
   const [type, setType] = useState<'expense' | 'income'>(route?.params?.type ?? 'expense');
   const [amount, setAmount] = useState('');
+  const [keyW, setKeyW] = useState(0);
   const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [receiptUrl, setReceiptUrl] = useState<string | undefined>(undefined);
@@ -45,7 +50,6 @@ export default function AddTransactionScreen({ navigation, route }: any) {
   useEffect(() => { slide.value = withSpring(isExpense ? 0 : 1, { damping: 18, stiffness: 180 }); }, [isExpense]);
   const sliderStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: slide.value * ((TOGGLE_W - 8) / 2) }],
-    backgroundColor: slide.value < 0.5 ? brand.expense : brand.income,
   }));
 
   // Recording pulse
@@ -165,10 +169,13 @@ export default function AddTransactionScreen({ navigation, route }: any) {
     }
   };
 
-  const bumpAmount = (n: number) => {
-    const next = (Number(amount) || 0) + n;
-    setAmount(String(Math.round(next * 100) / 100));
-  };
+  const pressKey = (k: string) => setAmount(prev => {
+    if (k === 'del') return prev.slice(0, -1);
+    if (k === '.') return prev.includes('.') ? prev : `${prev || '0'}.`;
+    const next = prev === '0' ? k : prev + k;
+    // At most nine whole digits and two decimals
+    return /^\d{0,9}(\.\d{0,2})?$/.test(next) ? next : prev;
+  });
 
   const switchType = (t: 'expense' | 'income') => {
     if (t === type) return;
@@ -179,25 +186,27 @@ export default function AddTransactionScreen({ navigation, route }: any) {
   const isCustomCategory = !!category && !QUICK_CATEGORIES[type].includes(category);
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: c.bg }]} edges={['top']}>
+    <SafeAreaView style={[styles.container, { backgroundColor: '#5B0899' }]} edges={['top']}>
+      <LinearGradient colors={['#9A2BE6', '#5B0899']} style={StyleSheet.absoluteFill} />
+      <StatusBar style="light" />
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         {/* Header */}
         <View style={styles.header}>
           <IconButton icon="close" onPress={() => navigation.goBack()} />
-          <Text style={[styles.headerTitle, { color: c.text }]}>New transaction</Text>
+          <Text style={[styles.headerTitle, { color: '#FFF' }]}>New transaction</Text>
           <View style={{ width: 42 }} />
         </View>
 
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
           {/* Type toggle */}
-          <View style={[styles.toggle, { backgroundColor: c.surfaceAlt }]}>
+          <View style={[styles.toggle, { backgroundColor: 'rgba(255,255,255,0.14)' }]}>
             <Animated.View style={[styles.toggleSlider, sliderStyle]} />
             {(['expense', 'income'] as const).map(t => {
               const active = t === type;
               return (
                 <PressableScale key={t} onPress={() => switchType(t)} style={styles.toggleBtn} scaleTo={0.97}>
-                  <Ionicons name={t === 'expense' ? 'arrow-up' : 'arrow-down'} size={16} color={active ? '#FFF' : c.textSecondary} />
-                  <Text style={[styles.toggleText, { color: active ? '#FFF' : c.textSecondary }]}>
+                  <Ionicons name={t === 'expense' ? 'arrow-up' : 'arrow-down'} size={16} color={active ? brand.primaryDeep : 'rgba(255,255,255,0.75)'} />
+                  <Text style={[styles.toggleText, { color: active ? brand.primaryDeep : 'rgba(255,255,255,0.75)' }]}>
                     {t === 'expense' ? 'Expense' : 'Income'}
                   </Text>
                 </PressableScale>
@@ -207,27 +216,35 @@ export default function AddTransactionScreen({ navigation, route }: any) {
 
           {/* Amount */}
           <View style={styles.amountBlock}>
-            <Text style={[styles.amountLabel, { color: c.textSecondary }]}>How much?</Text>
-            <View style={styles.amountRow}>
-              <Text style={[styles.currency, { color: accent }]}>{currencySymbol}</Text>
-              <TextInput
-                value={amount}
-                onChangeText={setAmount}
-                placeholder="0"
-                placeholderTextColor={c.textTertiary}
-                keyboardType="decimal-pad"
-                style={[styles.amountInput, { color: c.text }]}
-                autoFocus={!initialAction}
-                selectionColor={accent}
-              />
-            </View>
-            <View style={styles.quickAmounts}>
-              {QUICK_AMOUNTS.map(n => (
-                <PressableScale key={n} onPress={() => bumpAmount(n)} style={[styles.quickAmt, { borderColor: c.border, backgroundColor: c.surface }]}>
-                  <Text style={[styles.quickAmtText, { color: c.text }]}>+{currencySymbol}{n}</Text>
-                </PressableScale>
+            <View style={{ flexDirection: 'row', alignItems: 'flex-end' }}>
+              <Text style={[styles.amountCur, { color: amount ? 'rgba(255,255,255,0.8)' : 'rgba(255,255,255,0.45)' }]}>{currencySymbol}</Text>
+              {(amount || '0').split('').map((ch, i) => (
+                <Animated.Text key={i + ch} entering={FadeInDown.springify().damping(13).stiffness(260)} exiting={FadeOut.duration(90)}
+                  style={[styles.amountValue, { color: amount ? '#FFF' : 'rgba(255,255,255,0.45)' }]}>{ch}</Animated.Text>
               ))}
             </View>
+          </View>
+          <View style={[styles.sheet, { backgroundColor: c.bg }]}>
+          <View style={styles.pad}>
+            {PAD_KEYS.map(k => (
+              <View key={k} style={styles.keyCell} onLayout={e => setKeyW(e.nativeEvent.layout.width - 10)}>
+                {keyW > 0 && (
+                  <Button3D
+                    onPress={() => pressKey(k)}
+                    onLongPress={k === 'del' ? () => setAmount('') : undefined}
+                    tone={k === 'del' ? 'violet' : isDark ? 'dark' : 'light'}
+                    depth={4}
+                    shape={{ width: keyW, height: 54, borderRadius: 18 }}
+                    accessibilityRole="button"
+                    accessibilityLabel={k === 'del' ? 'Delete' : k}
+                  >
+                    {k === 'del'
+                      ? <Ionicons name="backspace-outline" size={24} color="#FFF" />
+                      : <Text style={[styles.keyText, { color: c.text }]}>{k}</Text>}
+                  </Button3D>
+                )}
+              </View>
+            ))}
           </View>
 
           {/* AI helpers */}
@@ -300,7 +317,7 @@ export default function AddTransactionScreen({ navigation, route }: any) {
           </View>
 
           {/* Details */}
-          <View style={[styles.fields, { backgroundColor: c.surface }, shadow(c, 1)]}>
+          <View style={[styles.fields, { backgroundColor: c.surface }]}>
             <View style={styles.field}>
               <Ionicons name="pricetag-outline" size={18} color={isCustomCategory ? brand.primary : c.textTertiary} />
               <TextInput
@@ -324,6 +341,7 @@ export default function AddTransactionScreen({ navigation, route }: any) {
               />
             </View>
           </View>
+          </View>
         </ScrollView>
 
         {/* Sticky checkout-style bar */}
@@ -336,14 +354,13 @@ export default function AddTransactionScreen({ navigation, route }: any) {
               {currencySymbol}{amount || '0'}
             </Text>
           </View>
-          <PrimaryButton
-            title="Save"
-            icon="checkmark"
-            onPress={handleSave}
-            loading={isLoading}
-            colors={isExpense ? [brand.primary, brand.expense] : [brand.income, '#0E9384']}
-            style={{ minWidth: 150 }}
-          />
+          <Button3D tone="violet" depth={5} disabled={isLoading} onPress={handleSave} shape={{ width: 160, height: 56, borderRadius: 28 }}
+            contentStyle={{ flexDirection: 'row', gap: 8 }} accessibilityRole="button" accessibilityLabel="Save">
+            {isLoading ? <ActivityIndicator color="#FFF" /> : <>
+              <Ionicons name="checkmark" size={20} color="#FFF" />
+              <Text style={{ color: '#FFF', fontSize: 17, fontFamily: F.bold }}>Save</Text>
+            </>}
+          </Button3D>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -353,41 +370,41 @@ export default function AddTransactionScreen({ navigation, route }: any) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 12 },
-  headerTitle: { fontSize: 17, fontWeight: '800' },
+  headerTitle: { fontSize: 17, fontFamily: F.heavy },
 
   toggle: { flexDirection: 'row', marginHorizontal: 20, borderRadius: 16, padding: 4 },
-  toggleSlider: { position: 'absolute', top: 4, bottom: 4, left: 4, width: (TOGGLE_W - 8) / 2, borderRadius: 12 },
+  toggleSlider: { position: 'absolute', top: 4, bottom: 4, left: 4, width: (TOGGLE_W - 8) / 2, borderRadius: 999, backgroundColor: '#FFF' },
   toggleBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 12 },
-  toggleText: { fontSize: 15, fontWeight: '800' },
+  toggleText: { fontSize: 15, fontFamily: F.heavy },
 
-  amountBlock: { alignItems: 'center', paddingTop: 26, paddingBottom: 8 },
-  amountLabel: { fontSize: 12, fontWeight: '800', letterSpacing: 1, textTransform: 'uppercase' },
-  amountRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  currency: { fontSize: 36, fontWeight: '800', marginRight: 4 },
-  amountInput: { fontSize: 58, fontWeight: '900', letterSpacing: -2, minWidth: 80, textAlign: 'center', paddingVertical: 0 },
-  quickAmounts: { flexDirection: 'row', gap: 8, marginTop: 14 },
-  quickAmt: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: radius.pill, borderWidth: 1 },
-  quickAmtText: { fontSize: 13, fontWeight: '800' },
+  amountBlock: { alignItems: 'center', paddingHorizontal: 24, paddingTop: 28, paddingBottom: 30 },
+  amountValue: { fontSize: 72, fontFamily: F.bold, letterSpacing: -2, fontVariant: ['tabular-nums'] },
+  sheet: { flex: 1, borderTopLeftRadius: 34, borderTopRightRadius: 34, paddingTop: 18, paddingBottom: 24 },
+  pad: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: 14 },
+  keyCell: { width: "33.333%", paddingHorizontal: 5, paddingVertical: 4, alignItems: "center" },
+  key: { height: 58, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  keyText: { fontSize: 26, fontFamily: F.semibold },
+  amountCur: { fontSize: 40, fontFamily: F.semibold, marginBottom: 12, marginRight: 4 },
 
   aiRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 20, marginTop: 22 },
   aiBtn: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, borderRadius: 16, borderWidth: 1 },
   aiIcon: { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
-  aiTitle: { fontSize: 14.5, fontWeight: '800' },
-  aiSub: { fontSize: 12, fontWeight: '500', marginTop: 1 },
+  aiTitle: { fontSize: 14.5, fontFamily: F.heavy },
+  aiSub: { fontSize: 12, fontFamily: F.medium, marginTop: 1 },
 
-  sectionLabel: { fontSize: 16, fontWeight: '900', paddingHorizontal: 20, marginTop: 26, marginBottom: 12 },
+  sectionLabel: { fontSize: 16, fontFamily: F.heavy, paddingHorizontal: 20, marginTop: 26, marginBottom: 12 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, paddingHorizontal: 20 },
   tile: { width: TILE_W, alignItems: 'center', paddingVertical: 12, borderRadius: 16, borderWidth: 1.5, gap: 7 },
   tileIcon: { width: 40, height: 40, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  tileText: { fontSize: 11.5, fontWeight: '700', paddingHorizontal: 2 },
+  tileText: { fontSize: 11.5, fontFamily: F.bold, paddingHorizontal: 2 },
   tileCheck: { position: 'absolute', top: -5, right: -5, width: 18, height: 18, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
 
   fields: { marginHorizontal: 20, marginTop: 16, borderRadius: radius.lg },
   field: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, minHeight: 54 },
-  fieldInput: { flex: 1, fontSize: 15, fontWeight: '600', paddingVertical: 14 },
+  fieldInput: { flex: 1, fontSize: 15, fontFamily: F.semibold, paddingVertical: 14 },
   fieldDivider: { height: StyleSheet.hairlineWidth, marginLeft: 46 },
 
   bottomBar: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 20, paddingTop: 14, borderTopWidth: StyleSheet.hairlineWidth },
-  barMeta: { fontSize: 12.5, fontWeight: '700' },
-  barAmount: { fontSize: 22, fontWeight: '900', letterSpacing: -0.5, marginTop: 1 },
+  barMeta: { fontSize: 12.5, fontFamily: F.bold },
+  barAmount: { fontSize: 22, fontFamily: F.heavy, letterSpacing: -0.5, marginTop: 1 },
 });

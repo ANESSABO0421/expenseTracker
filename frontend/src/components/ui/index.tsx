@@ -1,13 +1,18 @@
+import { F } from '../../theme/fonts';
 import React, { useEffect } from 'react';
 import {
-  View, Text, TextInput, ActivityIndicator, StyleSheet, StyleProp, ViewStyle, TextInputProps,
+  View, Text, TextInput, Pressable, ActivityIndicator, StyleSheet, StyleProp, ViewStyle, TextInputProps,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import Animated, {
-  useSharedValue, useAnimatedStyle, withRepeat, withTiming, Easing,
+  useSharedValue, useAnimatedStyle, withRepeat, withTiming, withSpring, withSequence, Easing, FadeInDown,
 } from 'react-native-reanimated';
 import PressableScale from './PressableScale';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
+import Coin3D from '../Coin3D';
 import { useTheme, brand, radius, shadow } from '../../theme';
 import { categoryMeta } from '../../theme/categories';
 import { formatCurrency } from '../../utils/formatCurrency';
@@ -21,9 +26,10 @@ type IconName = keyof typeof Ionicons.glyphMap;
 export function Card({ children, style, padded = true }: { children: React.ReactNode; style?: StyleProp<ViewStyle>; padded?: boolean }) {
   const { c } = useTheme();
   return (
-    <View style={[{ backgroundColor: c.surface, borderRadius: radius.lg, padding: padded ? 18 : 0 }, shadow(c, 1), style]}>
+    <Animated.View entering={FadeInDown.duration(420).springify().damping(16)}
+      style={[{ backgroundColor: c.surface, borderRadius: 28, padding: padded ? 20 : 0, borderWidth: 1, borderColor: c.border }, style]}>
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -36,7 +42,7 @@ export function IconButton({
     <PressableScale
       onPress={onPress}
       hitSlop={8}
-      style={[styles.iconBtn, { backgroundColor: tint ?? c.surface }, shadow(c, 1), style]}
+      style={[styles.iconBtn, { backgroundColor: tint ?? c.surface, borderWidth: 1, borderColor: c.border }, style]}
     >
       <Ionicons name={icon} size={size} color={color ?? c.text} />
       {badge && <View style={[styles.badge, { borderColor: tint ?? c.surface }]} />}
@@ -107,20 +113,28 @@ export function Segmented<T extends string>({
   options, value, onChange, style,
 }: { options: { key: T; label: string }[]; value: T; onChange: (v: T) => void; style?: StyleProp<ViewStyle> }) {
   const { c } = useTheme();
+  const [w, setW] = React.useState(0);
+  const idx = Math.max(0, options.findIndex(o => o.key === value));
+  const seg = w > 0 ? (w - 8) / options.length : 0;
+  const x = useSharedValue(0);
+  const stretch = useSharedValue(1);
+  useEffect(() => {
+    x.value = withSpring(idx * seg, { damping: 18, stiffness: 190, mass: 0.8 });
+    stretch.value = withSequence(withTiming(1.12, { duration: 110 }), withSpring(1, { damping: 14, stiffness: 220 }));
+  }, [idx, seg]);
+  const pill = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { scaleX: stretch.value }] }));
   return (
-    <View style={[styles.segmented, { backgroundColor: c.surfaceAlt }, style]}>
-      {options.map(o => {
-        const active = o.key === value;
-        return (
-          <PressableScale
-            key={o.key}
-            onPress={() => onChange(o.key)}
-            style={[styles.segment, active && [{ backgroundColor: c.surface }, shadow(c, 1)]]}
-          >
-            <Text style={[styles.segmentText, { color: active ? c.text : c.textSecondary }]}>{o.label}</Text>
-          </PressableScale>
-        );
-      })}
+    <View onLayout={e => setW(e.nativeEvent.layout.width)} style={[styles.segmented, { backgroundColor: c.surfaceAlt }, style]}>
+      {seg > 0 && (
+        <Animated.View pointerEvents="none" style={[styles.segPill, { width: seg }, pill]}>
+          <LinearGradient colors={['#9A2BE6', '#6A0BB3']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        </Animated.View>
+      )}
+      {options.map((o, i) => (
+        <Pressable key={o.key} onPress={() => onChange(o.key)} style={styles.segment} accessibilityRole="tab" accessibilityState={{ selected: i === idx }}>
+          <Text style={[styles.segmentText, { color: i === idx ? '#FFF' : c.textSecondary }]}>{o.label}</Text>
+        </Pressable>
+      ))}
     </View>
   );
 }
@@ -147,16 +161,52 @@ export function SectionHeader({
 }
 
 // ── Screen title (large, left aligned) ─────────────────────────────────────
-export function ScreenTitle({ title, subtitle, right }: { title: string; subtitle?: string; right?: React.ReactNode }) {
+export function ScreenTitle({ title, subtitle, right, coin }: { title: string; subtitle?: string; right?: React.ReactNode; coin?: string }) {
   const { c } = useTheme();
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
   return (
-    <View style={styles.screenTitleRow}>
+    <LinearGradient colors={['#9A2BE6', '#5B0899']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+      style={[styles.screenTitleRow, styles.screenBand, { marginTop: -insets.top, paddingTop: insets.top + 14 }]}>
+      {focused && <StatusBar style="light" />}
+      <View style={[styles.bandRing, { right: -60, top: -80 }]} />
       <View style={{ flex: 1 }}>
-        {subtitle ? <Text style={[styles.screenSub, { color: c.textSecondary }]}>{subtitle}</Text> : null}
-        <Text style={[styles.screenTitle, { color: c.text }]}>{title}</Text>
+        {subtitle ? <Text style={styles.screenSub}>{subtitle}</Text> : null}
+        <Text style={styles.screenTitle}>{title}</Text>
       </View>
       {right ? <View style={{ flexDirection: 'row', gap: 10 }}>{right}</View> : null}
-    </View>
+    </LinearGradient>
+  );
+}
+
+// ── Band header (sub-screens) ──────────────────────────────────────────────
+type BandAction = { icon: keyof typeof Ionicons.glyphMap; onPress: () => void; tint?: string };
+function GlassButton({ icon, onPress, tint }: BandAction) {
+  return (
+    <PressableScale onPress={onPress} style={styles.glassBtn}>
+      <Ionicons name={icon} size={20} color={tint || '#FFF'} />
+    </PressableScale>
+  );
+}
+export function BandHeader({ title, left, right, children }: { title?: string; left?: BandAction; right?: BandAction; children?: React.ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  return (
+    <Animated.View entering={FadeInDown.duration(380)}>
+      <LinearGradient colors={['#9A2BE6', '#5B0899']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={[styles.screenBand, { marginTop: -insets.top, paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 18, marginBottom: 6 }]}>
+        {focused && <StatusBar style="light" />}
+        <View style={[styles.bandRing, { right: -70, top: -110 }]} />
+        <View style={[styles.bandRing, { left: -90, bottom: -150, width: 200, height: 200 }]} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {left ? <GlassButton {...left} /> : <View style={{ width: 42 }} />}
+          {children ? <View style={{ flex: 1 }}>{children}</View> : (
+            <Text style={styles.bandTitle} numberOfLines={1}>{title}</Text>
+          )}
+          {right ? <GlassButton {...right} /> : <View style={{ width: 42 }} />}
+        </View>
+      </LinearGradient>
+    </Animated.View>
   );
 }
 
@@ -166,9 +216,9 @@ export function CategoryIcon({ category, size = 44, rounded = 14 }: { category?:
   return (
     <View style={{
       width: size, height: size, borderRadius: rounded,
-      backgroundColor: meta.color + '1F', alignItems: 'center', justifyContent: 'center',
+      backgroundColor: brand.primary + '14', alignItems: 'center', justifyContent: 'center',
     }}>
-      <Ionicons name={meta.icon} size={size * 0.46} color={meta.color} />
+      <Ionicons name={meta.icon} size={size * 0.46} color={brand.primary} />
     </View>
   );
 }
@@ -184,7 +234,8 @@ export function TransactionRow({
     ? date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     : date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   return (
-    <PressableScale onPress={onPress} scaleTo={0.98} style={styles.txRow}>
+    <Animated.View entering={FadeInDown.duration(380).springify().damping(18)}>
+    <PressableScale onPress={onPress} scaleTo={0.97} style={styles.txRow}>
       <CategoryIcon category={t.category} />
       <View style={[styles.txBody, !last && { borderBottomColor: c.divider, borderBottomWidth: StyleSheet.hairlineWidth }]}>
         <View style={{ flex: 1, marginRight: 10 }}>
@@ -201,6 +252,7 @@ export function TransactionRow({
         </Text>
       </View>
     </PressableScale>
+    </Animated.View>
   );
 }
 
@@ -211,8 +263,8 @@ export function EmptyState({
   const { c } = useTheme();
   return (
     <View style={[styles.empty, compact && { paddingVertical: 24 }]}>
-      <View style={[styles.emptyIcon, { backgroundColor: c.primarySoft }]}>
-        <Ionicons name={icon} size={28} color={brand.primary} />
+      <View style={{ marginBottom: 16 }}>
+        <Coin3D size={compact ? 72 : 96} />
       </View>
       <Text style={[styles.emptyTitle, { color: c.text }]}>{title}</Text>
       {message ? <Text style={[styles.emptyMsg, { color: c.textSecondary }]}>{message}</Text> : null}
@@ -289,34 +341,39 @@ const styles = StyleSheet.create({
   iconBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 9, right: 10, width: 9, height: 9, borderRadius: 5, backgroundColor: brand.primary, borderWidth: 2 },
   primaryBtn: { height: 54, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 22 },
-  primaryBtnText: { color: '#FFF', fontSize: 16, fontWeight: '800', letterSpacing: 0.2 },
+  primaryBtnText: { color: '#FFF', fontSize: 16, fontFamily: F.heavy, letterSpacing: 0.2 },
   ghostBtn: { height: 54, borderRadius: radius.md, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 18 },
-  ghostBtnText: { fontSize: 15, fontWeight: '700' },
+  ghostBtnText: { fontSize: 15, fontFamily: F.bold },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, height: 36, borderRadius: radius.pill, borderWidth: 1 },
-  chipText: { fontSize: 13.5, fontWeight: '700' },
-  segmented: { flexDirection: 'row', borderRadius: 12, padding: 3 },
-  segment: { flex: 1, paddingVertical: 7, paddingHorizontal: 12, borderRadius: 9, alignItems: 'center' },
-  segmentText: { fontSize: 13, fontWeight: '700' },
+  chipText: { fontSize: 13.5, fontFamily: F.bold },
+  segmented: { flexDirection: 'row', borderRadius: 999, padding: 4 },
+  segPill: { position: 'absolute', top: 4, bottom: 4, left: 4, borderRadius: 999, overflow: 'hidden' },
+  segment: { flex: 1, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 999, alignItems: 'center' },
+  segmentText: { fontSize: 13, fontFamily: F.bold },
   sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 20, marginBottom: 12 },
-  sectionTitle: { fontSize: 18, fontWeight: '800', letterSpacing: -0.3 },
-  sectionSub: { fontSize: 12.5, fontWeight: '500', marginTop: 2 },
+  sectionTitle: { fontSize: 17, fontFamily: F.semibold, letterSpacing: -0.3 },
+  sectionSub: { fontSize: 12.5, fontFamily: F.medium, marginTop: 2 },
   sectionAction: { flexDirection: 'row', alignItems: 'center', gap: 2, paddingBottom: 2 },
-  sectionActionText: { fontSize: 13.5, fontWeight: '800' },
-  screenTitleRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingTop: 8, paddingBottom: 14 },
-  screenTitle: { fontSize: 30, fontWeight: '900', letterSpacing: -0.8 },
-  screenSub: { fontSize: 12, fontWeight: '800', textTransform: 'uppercase', letterSpacing: 1, marginBottom: 2 },
+  sectionActionText: { fontSize: 13.5, fontFamily: F.semibold },
+  screenTitleRow: { flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 20, paddingBottom: 26 },
+  screenBand: { borderBottomLeftRadius: 32, borderBottomRightRadius: 32, marginBottom: 16, overflow: 'hidden' },
+  glassBtn: { width: 42, height: 42, borderRadius: 21, backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' },
+  bandTitle: { flex: 1, textAlign: 'center', color: '#FFF', fontSize: 18, fontFamily: F.bold },
+  bandRing: { position: 'absolute', width: 220, height: 220, borderRadius: 110, borderWidth: 1.5, borderColor: 'rgba(255,255,255,0.16)' },
+  screenTitle: { fontSize: 36, fontFamily: F.heavy, letterSpacing: -1.2, color: '#FFF' },
+  screenSub: { fontSize: 14, fontFamily: F.medium, color: 'rgba(255,255,255,0.75)', marginBottom: 2 },
   txRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, gap: 14 },
   txBody: { flex: 1, flexDirection: 'row', alignItems: 'center', paddingVertical: 14, paddingRight: 16 },
-  txTitle: { fontSize: 15.5, fontWeight: '700' },
+  txTitle: { fontSize: 15.5, fontFamily: F.semibold },
   txMetaRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
-  txMeta: { fontSize: 12.5, fontWeight: '500', flexShrink: 1 },
-  txAmount: { fontSize: 15.5, fontWeight: '800', fontVariant: ['tabular-nums'] },
+  txMeta: { fontSize: 12.5, fontFamily: F.medium, flexShrink: 1 },
+  txAmount: { fontSize: 15.5, fontFamily: F.semibold, fontVariant: ['tabular-nums'] },
   empty: { alignItems: 'center', paddingVertical: 40, paddingHorizontal: 24 },
   emptyIcon: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center', marginBottom: 14 },
-  emptyTitle: { fontSize: 17, fontWeight: '800', marginBottom: 6 },
+  emptyTitle: { fontSize: 17, fontFamily: F.heavy, marginBottom: 6 },
   emptyMsg: { fontSize: 14, textAlign: 'center', lineHeight: 20, maxWidth: 260 },
   search: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 50, borderRadius: radius.md, borderWidth: 1, paddingHorizontal: 14 },
-  searchInput: { flex: 1, fontSize: 15, fontWeight: '500', paddingVertical: 0 },
+  searchInput: { flex: 1, fontSize: 15, fontFamily: F.medium, paddingVertical: 0 },
   toggle: { width: 46, height: 28, borderRadius: 14, justifyContent: 'center' },
   toggleKnob: { width: 24, height: 24, borderRadius: 12, backgroundColor: '#FFF', shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 2 },
 });

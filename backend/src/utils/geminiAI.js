@@ -1,8 +1,27 @@
-const { GoogleGenAI, Type, Schema } = require('@google/genai');
 require('dotenv').config();
 
-const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
+// All AI calls go through Groq's OpenAI-compatible API.
+const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+const TEXT_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const VISION_MODEL = process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct';
 
+async function groq(messages, { json = false, model = TEXT_MODEL } = {}) {
+  const res = await fetch(GROQ_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.GROQ_API_KEY}` },
+    body: JSON.stringify({
+      model,
+      messages,
+      temperature: 0.4,
+      ...(json ? { response_format: { type: 'json_object' } } : {}),
+    }),
+  });
+  if (!res.ok) throw new Error(`Groq ${res.status}: ${await res.text()}`);
+  const data = await res.json();
+  const text = data.choices?.[0]?.message?.content ?? '';
+  return json ? JSON.parse(text) : text;
+}
+const ask = (prompt, opts) => groq([{ role: 'user', content: prompt }], opts);
 const generateInsights = async (transactions) => {
   try {
     // If no transactions, return a default mock
@@ -33,48 +52,9 @@ const generateInsights = async (transactions) => {
       ${JSON.stringify(recentTransactions)}
     `;
 
-    const responseSchema = {
-      type: Type.ARRAY,
-      description: "List of exactly 3 financial insights",
-      items: {
-        type: Type.OBJECT,
-        properties: {
-          title: {
-            type: Type.STRING,
-            description: "A short, punchy title (max 4 words)"
-          },
-          message: {
-            type: Type.STRING,
-            description: "A detailed 1-2 sentence personalized insight based on their data."
-          },
-          icon: {
-            type: Type.STRING,
-            description: "A valid Ionicons icon name (e.g., 'warning', 'trending-up', 'restaurant', 'cart', 'cash', 'star')"
-          },
-          color: {
-            type: Type.STRING,
-            description: "One of these exact strings: 'red', 'green', 'blue', 'orange', 'purple'"
-          }
-        },
-        required: ["title", "message", "icon", "color"]
-      }
-    };
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: responseSchema,
-      }
-    });
-
-    let parsedInsights = JSON.parse(response.text);
-    
-    // Gemini sometimes wraps the array in another array when using strict JSON schema
-    if (Array.isArray(parsedInsights) && Array.isArray(parsedInsights[0])) {
-      parsedInsights = parsedInsights[0];
-    }
+    const result = await ask(prompt + `
+Respond ONLY with a JSON object of the form {"insights": [{"title": string (max 4 words), "message": string (1-2 personalised sentences), "icon": a valid Ionicons name such as "warning", "trending-up", "restaurant", "cart", "cash" or "star", "color": one of "red", "green", "blue", "orange", "purple"}]} containing exactly 3 items.`, { json: true });
+    const parsedInsights = Array.isArray(result) ? result : result.insights;
 
     // Safety check just in case
     if (Array.isArray(parsedInsights)) {
@@ -83,12 +63,12 @@ const generateInsights = async (transactions) => {
 
     throw new Error("Invalid structure returned by LLM");
   } catch (error) {
-    console.error('Gemini AI Error:', error);
+    console.error('Groq AI Error:', error);
     // Return graceful fallback
     return [
       {
         title: "AI Analysis Temporarily Unavailable",
-        message: "We're having trouble connecting to our Gemini AI brain right now. Try again later.",
+        message: "We're having trouble connecting to our AI right now. Try again later.",
         icon: "warning",
         color: "red"
       }
@@ -108,7 +88,7 @@ module.exports = {
 // ─── Receipt Scanner ─────────────────────────────────────────────────────────
 async function scanReceiptWithAI(base64Image) {
   try {
-    // Strip the data URI prefix if present (Gemini takes raw base64)
+    // Strip the data URI prefix if present 
     const rawBase64 = base64Image.replace(/^data:image\/\w+;base64,/, '');
 
     const prompt = `You are an expert receipt analyzer. Look at this receipt image carefully and extract the transaction details.
@@ -120,39 +100,13 @@ Return a JSON object with EXACTLY these fields:
 
 Respond ONLY with valid JSON, no explanation.`;
 
-    const responseSchema = {
-      type: 'object',
-      properties: {
-        amount:      { type: 'number',  description: 'Total amount from the receipt' },
-        category:    { type: 'string',  description: 'Transaction category' },
-        description: { type: 'string',  description: 'Short description of the purchase' },
-      },
-      required: ['amount', 'category', 'description'],
-    };
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
-      contents: [
-        {
-          role: 'user',
-          parts: [
-            { text: prompt },
-            {
-              inlineData: {
-                mimeType: 'image/jpeg',
-                data: rawBase64,
-              },
-            },
-          ],
-        },
+    const parsed = await groq([{
+      role: 'user',
+      content: [
+        { type: 'text', text: prompt },
+        { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${rawBase64}` } },
       ],
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema,
-      },
-    });
-
-    const parsed = JSON.parse(response.text);
+    }], { json: true, model: VISION_MODEL });
     return {
       amount:      parsed.amount      ?? 0,
       category:    parsed.category    ?? 'Other',
@@ -187,22 +141,13 @@ Keep answers short and conversational (2-5 sentences unless the user asks for a 
 User's transaction history (JSON, most recent first):
 ${JSON.stringify(recentTransactions)}`;
 
-    const contents = [
-      { role: 'user', parts: [{ text: systemContext }] },
-      { role: 'model', parts: [{ text: "Got it — I've reviewed the transaction history and I'm ready to help. What would you like to know?" }] },
-      ...history.map(turn => ({
-        role: turn.role === 'assistant' ? 'model' : 'user',
-        parts: [{ text: turn.text }],
-      })),
-      { role: 'user', parts: [{ text: question }] },
-    ];
+    const text = await groq([
+      { role: 'system', content: systemContext },
+      ...history.map(turn => ({ role: turn.role === 'user' ? 'user' : 'assistant', content: turn.text })),
+      { role: 'user', content: question },
+    ]);
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
-      contents,
-    });
-
-    return response.text?.trim() || "Sorry, I couldn't come up with an answer for that. Try rephrasing?";
+    return text?.trim() || "Sorry, I couldn't come up with an answer for that. Try rephrasing?";
   } catch (error) {
     console.error('Chatbot AI error:', error);
     throw new Error('The assistant is temporarily unavailable. Please try again in a moment.');
@@ -218,25 +163,8 @@ Compute the required monthly, weekly, and daily saving amounts to hit the target
 Also give a realistic projected completion date (ISO 8601, e.g. "2026-12-31"), and ONE short, warm, specific motivational line (max 18 words) about this exact goal.
 If the deadline is unrealistic at the user's current saving rate, say so honestly in the motivational line instead of inflating the plan.`;
 
-    const responseSchema = {
-      type: 'object',
-      properties: {
-        requiredMonthly: { type: 'number' },
-        requiredWeekly: { type: 'number' },
-        requiredDaily: { type: 'number' },
-        projectedCompletionDate: { type: 'string', description: 'ISO 8601 date' },
-        motivationalLine: { type: 'string' },
-      },
-      required: ['requiredMonthly', 'requiredWeekly', 'requiredDaily', 'projectedCompletionDate', 'motivationalLine'],
-    };
-
-    const response = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
-      contents: prompt,
-      config: { responseMimeType: 'application/json', responseSchema },
-    });
-
-    return JSON.parse(response.text);
+    return await ask(prompt + `
+Respond ONLY with a JSON object: {"requiredMonthly": number, "requiredWeekly": number, "requiredDaily": number, "projectedCompletionDate": ISO 8601 date string, "motivationalLine": string}.`, { json: true });
   } catch (error) {
     console.error('Goal plan AI error:', error);
     // Deterministic fallback so goal creation never hard-fails on an AI outage.
@@ -267,12 +195,9 @@ Tone: warm, specific, never guilt-inducing.
 
 Transactions: ${JSON.stringify(txSummary)}`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
-      contents: prompt,
-    });
+    const text = await ask(prompt);
 
-    return response.text?.trim().replace(/^"|"$/g, '') || `You're making steady progress toward ${goalTitle}. Keep going.`;
+    return text?.trim().replace(/^"|"$/g, '') || `You're making steady progress toward ${goalTitle}. Keep going.`;
   } catch (error) {
     console.error('Coach message AI error:', error);
     return `You're making steady progress toward ${goalTitle}. Keep going.`;
@@ -286,12 +211,9 @@ async function generateImpactLine({ amount, category, goalTitle, dayDelta, direc
     const prompt = `An amount of ₹${amount}${category ? ` in "${category}"` : ''} was just ${direction === 'boost' ? 'added toward' : 'spent, affecting'} the goal "${goalTitle}".
 This ${verb} the goal by ${dayDelta} day(s). State this plainly and warmly in under 12 words. Never sound guilt-inducing or alarmed.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-flash-latest',
-      contents: prompt,
-    });
+    const text = await ask(prompt);
 
-    return response.text?.trim().replace(/^"|"$/g, '') ||
+    return text?.trim().replace(/^"|"$/g, '') ||
       (direction === 'boost'
         ? `You moved ${dayDelta} day(s) closer to ${goalTitle}.`
         : `This delays ${goalTitle} by ${dayDelta} day(s).`);
